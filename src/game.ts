@@ -484,7 +484,7 @@ function claimReward() {
   rewardLight = null
   state.owned[id] = true
   state.claimCard = id
-  state.claimT = 6
+  state.claimT = 3.5
   play('pickup')
   state.phase = 'between'
 }
@@ -526,7 +526,6 @@ function startBossIntro() {
     setShell(mouse, true)
     setMouseTint(mouse, 1, 0.02, 0.15)
     play('roar')
-    banner('DARK MODE: the Mouse is angry', 2)
   })
   later(3.0, () => {
     cinematic(false)
@@ -791,6 +790,36 @@ function bossTick(dt: number, p: Vector3) {
 // ================================================================ finale
 let wheel: Entity
 let powerBtn: Entity
+let beacon: Entity
+const trail: Entity[] = []
+function setupBeacon() {
+  beacon = engine.addEntity()
+  Transform.create(beacon, { position: Vector3.create(32, -30, 30), scale: Vector3.create(1.6, 40, 1.6) })
+  MeshRenderer.setCylinder(beacon, 1, 1)
+  Material.setPbrMaterial(beacon, { albedoColor: Color4.create(0.2, 1, 0.5, 0.35), emissiveColor: Color3.create(0.2, 1, 0.45), emissiveIntensity: 5 })
+  for (let i = 0; i < 7; i++) {
+    const d = engine.addEntity()
+    Transform.create(d, { position: Vector3.create(32, -5, 30), scale: Vector3.create(0.45, 0.45, 0.45) })
+    MeshRenderer.setSphere(d)
+    Material.setPbrMaterial(d, { albedoColor: Color4.create(0.3, 1, 0.55, 1), emissiveColor: Color3.create(0.2, 1, 0.45), emissiveIntensity: 6 })
+    trail.push(d)
+  }
+}
+function showBeacon(on: boolean) {
+  if (!beacon) return
+  Transform.getMutable(beacon).position = on ? Vector3.create(powerPos.x, 20, powerPos.z) : Vector3.create(32, -30, 30)
+  if (!on) for (const d of trail) Transform.getMutable(d).position = Vector3.create(32, -5, 30)
+}
+function tickTrail(p: Vector3) {
+  const dx = powerPos.x - p.x
+  const dz = powerPos.z - p.z
+  const len = Math.sqrt(dx * dx + dz * dz)
+  for (let i = 0; i < trail.length; i++) {
+    const k = ((i + 1) * 1.8 + ((clock * 3) % 1.8)) / Math.max(len, 0.1)
+    const t = Transform.getMutable(trail[i])
+    t.position = k < 1 ? Vector3.create(p.x + dx * k, 0.35, p.z + dz * k) : Vector3.create(32, -5, 30)
+  }
+}
 let wheelPos = Vector3.create(32, 0, 40)
 let powerPos = Vector3.create(32, 0, 46)
 function startFreeze() {
@@ -806,15 +835,17 @@ function startFreeze() {
   musicOn(false)
   setMood('blue')
   state.tint = 'blue'
-  popup('Mouse.exe (Not Responding)', 'The Mouse froze!\nLead the spinning loading wheel onto the POWER button to shut it down.', 5)
+  popup('Mouse.exe (Not Responding)', 'The Mouse froze!\nFollow the green light: lead the spinning wheel onto the POWER button.', 5)
   wheelPos = Vector3.create(B.pos.x, 0, B.pos.z - 3)
   showWheel(wheel, true)
   const p = playerPos()
   powerPos = clampArena(Vector3.create(p.x + (p.x > 32 ? -12 : 12), 0, Math.max(20, Math.min(48, p.z))))
   raisePowerButton(powerBtn, powerPos)
+  showBeacon(true)
 }
 function shutdown() {
   state.phase = 'shutdown'
+  showBeacon(false)
   showWheel(wheel, false)
   setMouseVisible(mouse, false)
   play('shutdown')
@@ -893,6 +924,7 @@ function resetToIntro() {
   showTarget(B.aim, false)
   showWheel(wheel, false)
   Transform.getMutable(powerBtn).scale = Vector3.Zero()
+  showBeacon(false)
   cinematic(false)
   teleport(Vector3.create(32, 0, 4), Vector3.create(32, 1, 30))
   setMood('normal')
@@ -1008,6 +1040,7 @@ export function setupGame() {
   standUp(mouse, false, true)
   setRage(mouse, 0.25)
   setupUninstall()
+  setupBeacon()
   target = createTarget()
   wheel = createWheel()
   powerBtn = createPowerButton()
@@ -1114,8 +1147,8 @@ export function setupGame() {
       case 'between': {
         const next = state.wave + 1
         if (state.claimT <= 0 && betweenAt < 0) {
-          betweenAt = clock + 3
-          banner(next < WAVES.length ? 'Next wave in 3 seconds. Get ready!' : 'The Mouse is coming. Get ready!', 2.6)
+          betweenAt = clock + (state.wave + 1 < WAVES.length ? 2.5 : 1.5)
+          banner(next < WAVES.length ? 'Next wave coming. Get ready!' : 'The Mouse is coming!', 2)
         }
         state.hint = state.claimT > 0 ? '' : next < WAVES.length ? 'Next wave coming...' : 'The Mouse is coming...'
         if (betweenAt > 0 && clock >= betweenAt) {
@@ -1140,7 +1173,8 @@ export function setupGame() {
         return
       }
       case 'frozen': {
-        state.hint = 'Lead the spinning wheel onto the POWER button'
+        state.hint = 'Follow the green light: walk onto the POWER button, the wheel follows you'
+        tickTrail(p)
         const d = flat(wheelPos, p)
         if (d > 0.1) {
           const k = Math.min(1, (3.3 * dt) / d)
