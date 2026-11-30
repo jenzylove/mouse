@@ -269,7 +269,7 @@ function Board() {
   if (state.phase !== 'intro') return null
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 24, right: 24 }, width: 300, flexDirection: 'column', padding: 12 }} uiBackground={{ color: INK }}>
-      <Label value="TODAY'S FASTEST" fontSize={14} color={GOLD} uiTransform={{ height: 20 }} textAlign="middle-left" />
+      <Label value="TODAY'S FASTEST   (build 4)" fontSize={14} color={GOLD} uiTransform={{ height: 20 }} textAlign="middle-left" />
       {!state.serverOk ? (
         <Label value="Scoreboard offline" fontSize={13} color={DIM} uiTransform={{ height: 20 }} textAlign="middle-left" />
       ) : state.board.length === 0 ? (

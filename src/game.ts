@@ -339,14 +339,14 @@ function tickFoes(dt: number, p: Vector3) {
     } else if (f.kind === 'ad') {
       const d = flat(f.pos, p)
       if (d > 0.8) {
-        const k = Math.min(1, (3.2 * dt) / d)
+        const k = Math.min(1, ((state.phase === 'boss' ? 2.4 : 3.2) * dt) / d)
         f.pos = clampArena(Vector3.create(f.pos.x + (p.x - f.pos.x) * k, 0, f.pos.z + (p.z - f.pos.z) * k))
       }
       f.y = 1.4 + Math.sin(f.t * 3) * 0.3
       moving = true
       if (d < 1.2 && f.cool <= 0) {
-        f.cool = 1.8
-        hurtPlayer('A pop-up ad hit you!')
+        f.cool = state.phase === 'boss' ? 3 : 1.8
+        hurtPlayer('A pop-up ad hit you! Press E to close it')
         if (state.phase === 'lost') return
       }
     } else {
@@ -551,6 +551,7 @@ let powerTipShown = false
 function startBossFight() {
   powerTipShown = false
   state.guide = ''
+  state.hearts = state.maxHearts
   state.phase = 'boss'
   Transform.getMutable(throneBlock).scale = Vector3.Zero()
   B.mode = 'stalk'
@@ -693,7 +694,7 @@ function bossTick(dt: number, p: Vector3) {
         B.mode = 'lock'
         B.t = 0
         B.aim = Vector3.create(prey.x, 0, prey.z)
-        showTarget(B.aim, true, 1.2)
+        showTarget(B.aim, true, 1.45)
         play('lock')
       }
       state.hint = flat(p, uninstallPos) < 2.4 ? 'Good! Wait for the red circle, then RUN off the button' : 'Stand on the red UNINSTALL button'
@@ -721,7 +722,7 @@ function bossTick(dt: number, p: Vector3) {
         startShock(B.aim)
         pressButton(mouse, 'left')
         play('slam')
-        if (flat(p, B.aim) < 4) hurtPlayer('The Mouse slammed you!', B.aim)
+        if (flat(p, B.aim) < 3.2) hurtPlayer('The Mouse landed on you! Run out of the red circle', B.aim)
         if (state.phase !== 'boss') return
         let free = false
         if (flat(B.aim, uninstallPos) < 2.8) {
@@ -780,9 +781,9 @@ function bossTick(dt: number, p: Vector3) {
   placeMouseAt(mouse, Vector3.create(B.pos.x, hop, B.pos.z), B.yaw)
 
   // it keeps spitting pop-up ads at you
-  if (clock >= B.nextAds && foes.length < 3 && B.mode === 'stalk') {
+  if (clock >= B.nextAds && foes.length < 1 && B.mode === 'stalk') {
     spawnFoe('ad', clampArena(Vector3.create(B.pos.x + rand(-3, 3), 0, B.pos.z + rand(-3, 3))))
-    B.nextAds = clock + (angry ? 9 : 12)
+    B.nextAds = clock + (angry ? 12 : 15)
     banner('It spits a pop-up ad at you!', 1.4)
   }
 }
