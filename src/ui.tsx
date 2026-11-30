@@ -123,7 +123,7 @@ function Boss() {
 function Popup() {
   if (state.popupT <= 0 || state.phase === 'shutdown') return null
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: '26%' }, width: '100%', alignItems: 'center', justifyContent: 'center' }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: '26%' }, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
       <UiEntity uiTransform={{ width: 460, flexDirection: 'column' }} uiBackground={{ color: Color4.create(0.93, 0.94, 0.97, 0.97) }}>
         <UiEntity uiTransform={{ height: 30, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: { left: 10, right: 4 } }} uiBackground={{ color: TITLE }}>
           <Label value={state.popupTitle} fontSize={15} color={WHITE} textAlign="middle-left" />
@@ -142,7 +142,7 @@ function Popup() {
 function Banner() {
   if (state.bannerT <= 0 || !state.banner || state.phase === 'shutdown') return null
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: '46%' }, width: '100%', justifyContent: 'center' }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: '46%' }, width: '100%', flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
       <Label value={state.banner} fontSize={40} color={GOLD} />
     </UiEntity>
   )
@@ -152,7 +152,7 @@ function Hint() {
   if (!state.hint || state.phase === 'shutdown') return null
   const bottom = state.phase === 'duel' || state.phase === 'boss' || state.phase === 'frozen' || state.phase === 'lost' ? 150 : 90
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom }, width: '100%', justifyContent: 'center' }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom }, width: '100%', flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
       <UiEntity uiTransform={{ padding: { left: 20, right: 20, top: 8, bottom: 8 } }} uiBackground={{ color: INK }}>
         <Label value={state.hint} fontSize={19} color={WHITE} />
       </UiEntity>

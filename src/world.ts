@@ -325,7 +325,7 @@ export function buildDesktop(): void {
   // lights
   const spot = engine.addEntity()
   Transform.create(spot, { position: Vector3.create(CENTER.x, 28, CENTER.z - 10), rotation: Quaternion.fromEulerDegrees(70, 0, 0) })
-  LightSource.create(spot, { type: LightSource.Type.Spot({ innerAngle: 28, outerAngle: 50 }), color: C3(0.75, 0.9, 1), intensity: 70000, range: 70, shadow: true, active: true })
+  LightSource.create(spot, { type: LightSource.Type.Spot({ innerAngle: 28, outerAngle: 50 }), color: C3(0.75, 0.9, 1), intensity: 70000, range: 70, shadow: false, active: true })
   regLight(spot, C3(0.75, 0.9, 1), 70000)
   light(Vector3.create(10, 8, 20), C3(0.2, 0.7, 1), 3500, 22)
   light(Vector3.create(54, 8, 20), C3(0.9, 0.3, 0.8), 3500, 22)

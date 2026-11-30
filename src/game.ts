@@ -467,6 +467,7 @@ function slamAt(at: Vector3) {
 // finale
 let wheelPos = Vector3.create(32, 0, 40)
 function startFreeze() {
+  if (state.phase !== 'boss') return
   state.phase = 'frozen'
   cur.mode = 'idle'
   showTarget(cur.aim, false)
@@ -513,6 +514,7 @@ function shutdown() {
 }
 
 function resetToIntro() {
+  teleport(Vector3.create(32, 0, 4), Vector3.create(32, 1, 30))
   state.phase = 'intro'
   state.tint = ''
   state.typed = ''
@@ -662,7 +664,7 @@ export function setupGame() {
           const k = Math.min(1, (3.3 * dt) / d)
           wheelPos = Vector3.create(wheelPos.x + (p.x - wheelPos.x) * k, 0, wheelPos.z + (p.z - wheelPos.z) * k)
         }
-        Transform.getMutable(wheel).position = Vector3.create(wheelPos.x, 2.2, wheelPos.z)
+        Transform.getMutable(wheel).position = Vector3.create(wheelPos.x, 0, wheelPos.z)
         if (flat(wheelPos, powerPos) < 3) {
           shutdown()
           return
