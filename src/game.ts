@@ -11,7 +11,7 @@ import { loadBoard, startRun, finishRun } from './crown'
 import { createWheel, showWheel, createPowerButton, raisePowerButton, setMood, setWinnerIcons, createTarget } from './world'
 import {
   createMouseScaled, placeMouse, placeMouseAt, mouseTick, pressButton, spinWheel, setRage, whipCable,
-  setMouseVisible, setDizzy, setMouseTint
+  setMouseVisible, setDizzy, setMouseTint, standUp, setShell
 } from './mouse'
 import { createBug, createAd, placeEnemy, enemyTick, hitFlash, killBurst, removeEnemy } from './enemies'
 
@@ -123,7 +123,7 @@ let leapFrom = Vector3.create(32, 0, 55)
 let mAnimT = 0
 let betweenAt = -1
 let bossLand = Vector3.create(32, 0, 34)
-const BOSS_SCALE = 1.7
+const BOSS_SCALE = 1.6
 let mouse: Entity
 let target: Entity
 const SHOCK_SEGS = 24
@@ -179,7 +179,7 @@ type Foe = {
   pos: Vector3
   y: number
   t: number
-  mode: 'move' | 'lock' | 'hop' | 'rest'
+  mode: 'drop' | 'move' | 'lock' | 'hop' | 'rest'
   aim: Vector3
   cool: number
   from: Vector3
@@ -190,7 +190,7 @@ let foes: Foe[] = []
 function spawnFoe(kind: Foe['kind'], at: Vector3) {
   const e = kind === 'bug' ? createBug() : kind === 'ad' ? createAd() : createMouseScaled(0.5, false)
   if (kind === 'mini') setMouseTint(e, 1, 0.5, 0.1)
-  const f: Foe = { e, kind, hp: kind === 'bug' ? 2 : kind === 'mini' ? 3 : 1, pos: at, y: kind === 'ad' ? 1.4 : 0, t: 0, mode: 'move', aim: at, cool: kind === 'mini' ? 1.5 + foes.filter((g) => g.kind === 'mini').length * 1.4 : rand(1, 2), from: at, ring: null }
+  const f: Foe = { e, kind, hp: kind === 'bug' ? 2 : kind === 'mini' ? 3 : 1, pos: at, y: 16, t: 0, mode: 'drop', aim: at, cool: kind === 'mini' ? 1.5 + foes.filter((g) => g.kind === 'mini').length * 1.4 : rand(1, 2), from: at, ring: null }
   foes.push(f)
   placeFoe(f, playerPos())
 }
@@ -211,39 +211,57 @@ function clearFoes() {
   foes = []
 }
 
+// each wave drops in small groups from the sky; the next group comes when you have almost cleared this one
+const WAVE_GROUPS: Foe['kind'][][][] = [
+  [['bug', 'bug'], ['bug', 'bug'], ['bug']],
+  [['ad', 'ad'], ['bug', 'ad', 'bug'], ['ad', 'bug']]
+]
+let groups: Foe['kind'][][] = []
+let nextGroupAt = -1
+function dropGroup() {
+  const g = groups.shift()
+  if (!g) return
+  const p0 = playerPos()
+  const toward = Math.atan2(B.pos.x - p0.x, B.pos.z - p0.z)
+  whipCable(mouse)
+  pressButton(mouse, 'left')
+  play('whip')
+  later(0.15, () => play('alarm'))
+  g.forEach((kind, k) => {
+    const a = toward + (k - (g.length - 1) / 2) * 0.7
+    let q = clampArena(Vector3.create(p0.x + Math.sin(a) * 7, 0, p0.z + Math.cos(a) * 7))
+    if (flat(q, HOME) < 7) q = clampArena(Vector3.create(p0.x - Math.sin(a) * 7, 0, p0.z - Math.cos(a) * 7))
+    later(0.5 + k * 0.45, () => spawnFoe(kind, q))
+  })
+}
+
 function startWave(i: number) {
   state.phase = 'wave'
   state.wave = i
   betweenAt = -1
-  // creatures appear in the open in front of you, about 8 m away, never inside the Mouse
-  const p0 = playerPos()
-  const toward = Math.atan2(B.pos.x - p0.x, B.pos.z - p0.z)
-  const spawnAt = (k: number, n: number) => {
-    const a = toward + (k - (n - 1) / 2) * 0.55
-    let q = clampArena(Vector3.create(p0.x + Math.sin(a) * 8, 0, p0.z + Math.cos(a) * 8))
-    if (flat(q, HOME) < 7) q = clampArena(Vector3.create(p0.x - Math.sin(a) * 8, 0, p0.z - Math.cos(a) * 8))
-    return q
-  }
-  pressButton(mouse, 'left')
-  later(0.3, () => pressButton(mouse, 'right'))
+  clearFoes()
+  groups = WAVE_GROUPS[i].map((g) => [...g])
+  state.total = groups.reduce((n, g) => n + g.length, 0)
+  state.left = state.total
   spinWheel(mouse, true)
   later(1.2, () => spinWheel(mouse, false))
-  play('error')
+  play('roar')
+  musicOn(true, 'arena')
   if (i === 0) {
-    for (let k = 0; k < 5; k++) later(0.3 + k * 0.35, () => spawnFoe('bug', spawnAt(k, 5)))
-    state.total = 5
-    banner('WAVE 1: BUGS! Walk up and press E. Two hits each.', 3)
-    if (!state.guideDone) {
+    if (state.guideDone) popup('Mouse.exe', `Wave 1: BUGS!
+They drop from the sky. Walk up to one and press E.
+Two hits kill a Bug.`, 4)
+    else {
       state.guide = 'Press E to STRIKE'
       state.guideSub = 'Walk up to a Bug and press E (or click). Two hits kill one.'
     }
   } else {
-    for (let k = 0; k < 4; k++) later(0.3 + k * 0.4, () => spawnFoe('ad', spawnAt(k, 4)))
-    for (let k = 0; k < 3; k++) later(2 + k * 0.5, () => spawnFoe('bug', spawnAt(k, 3)))
-    state.total = 7
-    banner('WAVE 2: POP-UP ADS! Hit them with E before they hit you.', 3)
+    popup('Mouse.exe', `Wave 2: POP-UP ADS!
+They fly at you. Press E when one is close.
+One hit closes an ad.`, 4)
   }
-  state.left = state.total
+  nextGroupAt = -1
+  later(1.4, () => dropGroup())
 }
 
 function hurtPlayer(reason: string, from?: Vector3) {
@@ -265,11 +283,31 @@ function hurtPlayer(reason: string, from?: Vector3) {
 }
 
 function tickFoes(dt: number, p: Vector3) {
+  if (state.phase === 'wave' && groups.length && foes.length <= 1) {
+    if (nextGroupAt < 0) nextGroupAt = clock + (foes.length ? 2.5 : 1.2)
+    else if (clock >= nextGroupAt) {
+      nextGroupAt = -1
+      dropGroup()
+    }
+  }
   for (let i = foes.length - 1; i >= 0; i--) {
     const f = foes[i]
     f.t += dt
     f.cool -= dt
     let moving = false
+    if (f.mode === 'drop') {
+      const k = Math.min(1, f.t / 0.75)
+      const restY = f.kind === 'ad' ? 1.4 : 0
+      f.y = restY + (16 - restY) * (1 - k * k)
+      if (k >= 1) {
+        f.mode = 'move'
+        f.y = restY
+        f.cool = f.kind === 'ad' ? 1.2 : 1.0
+        play('thud')
+      }
+      placeFoe(f, p)
+      continue
+    }
     if (f.kind === 'bug') {
       const d = flat(f.pos, p)
       if (d > 1.0) {
@@ -368,6 +406,7 @@ function strike() {
   let best = -1
   let bestD = 2.8
   for (let i = 0; i < foes.length; i++) {
+    if (foes[i].mode === 'drop') continue
     const d = flat(foes[i].pos, p)
     if (d < bestD) {
       bestD = d
@@ -394,9 +433,9 @@ function strike() {
       if (state.left <= 0 && state.phase === 'wave') waveCleared()
     }
   }
-  if (state.phase === 'boss' && B.mode === 'dizzy' && flat(B.pos, p) < 7.5) {
+  if (state.phase === 'boss' && B.mode === 'dizzy' && flat(B.pos, p) < 5.5) {
     hitSomething = true
-    damageBoss(5, 'You hit its EYES!')
+    damageBoss(4, 'You hit its EYES!')
   }
   play(hitSomething ? 'punch' : 'guard')
 }
@@ -438,6 +477,7 @@ function claimReward() {
 function startBossIntro() {
   setDizzy(mouse, false)
   showTarget(B.aim, false)
+  clearFoes()
   state.phase = 'bossIntro'
   // it lands about 13 m in front of you, toward the middle of the desktop
   const pp = playerPos()
@@ -448,9 +488,10 @@ function startBossIntro() {
   if (flat(land, pp) < 9) land = clampArena(Vector3.create(pp.x - (land.x - pp.x), 0, pp.z - (land.z - pp.z)))
   B.yaw = yawTo(HOME, pp)
   const dl = Math.max(0.1, flat(pp, land))
-  const back = Vector3.create(pp.x - ((land.x - pp.x) / dl) * 5, 4.5, pp.z - ((land.z - pp.z) / dl) * 5)
-  cinematic(true, Vector3.create(land.x, 2.5, land.z), back)
+  const back = Vector3.create(pp.x - ((land.x - pp.x) / dl) * 6, 5, pp.z - ((land.z - pp.z) / dl) * 6)
+  cinematic(true, Vector3.create(land.x, 6, land.z), back)
   setMouseVisible(mouse, true)
+  standUp(mouse, true)
   mouseShown = true
   leapFrom = Vector3.create(HOME.x, 0, HOME.z)
   B.pos = Vector3.create(HOME.x, 0, HOME.z)
@@ -461,37 +502,94 @@ function startBossIntro() {
   setRage(mouse, 0.8)
   spinWheel(mouse, true)
   whipCable(mouse)
-  play('error')
-  popup('Mouse.exe', `You beat my creatures.\nNow I delete ${state.playerName}.exe myself.`, 3.4)
-  banner('THE MOUSE COMES FOR YOU', 3)
-  later(1.0, () => pressButton(mouse, 'left'))
-  later(1.5, () => pressButton(mouse, 'right'))
-  later(3.6, () => {
+  musicOn(false)
+  play('roar')
+  popup('Mouse.exe', `You beat my creatures.\nNow I delete ${state.playerName}.exe myself.`, 3.2)
+  // when it lands it switches to DARK MODE
+  later(1.4, () => {
+    setShell(mouse, true)
+    setMouseTint(mouse, 1, 0.02, 0.15)
+    play('roar')
+    banner('DARK MODE: the Mouse is angry', 2)
+  })
+  later(3.0, () => {
     cinematic(false)
     spinWheel(mouse, false)
+    musicOn(true, 'boss')
+    play('crowd')
+    state.vsT = 2.6
+  })
+  later(5.6, () => {
+    placeUninstall()
     showCard('BEAT THE MOUSE', [
-      'A RED CIRCLE appears under you: run out of it, the Mouse is about to land there.',
-      'After it lands it is DIZZY (stars over its head): run in and press E to hit its eyes.',
-      'Press 1 for CUT: it is stunned for 6 seconds.',
-      'Press 2 for DELETE: one huge hit when you stand close.',
-      'Bring its red health bar to zero.'
-    ], () => startBossFight())
+      'Find the red UNINSTALL button on the floor and stand on it.',
+      'The Mouse aims a RED CIRCLE at you. Run off the button before it lands!',
+      'It slams its own UNINSTALL button: big damage. Do it 4 times.',
+      'After every landing it is DIZZY: run in close and press E to hit its eyes.',
+      'Press 1 for CUT (stuns it) and 2 for DELETE (a big hit up close).'
+    ], () => startBossFight(), 'rules')
   })
 }
 
 function startBossFight() {
-  {
-    state.phase = 'boss'
-    Transform.getMutable(throneBlock).scale = Vector3.Zero()
-    B.mode = 'stalk'
-    B.next = clock + 2.5
-    B.nextAds = clock + 7
-    state.used = { copy: false, cut: false, del: false }
+  state.phase = 'boss'
+  Transform.getMutable(throneBlock).scale = Vector3.Zero()
+  B.mode = 'stalk'
+  B.next = clock + 2.5
+  B.nextAds = clock + 9
+  state.used = { copy: false, cut: false, del: false }
+}
+
+// ---------------- the UNINSTALL button: lure the Mouse into clicking it
+let uninstall: Entity
+let uninstallLabel: Entity
+let uninstallLight: Entity
+let uninstallPos = Vector3.create(32, 0, 30)
+function setupUninstall() {
+  uninstall = engine.addEntity()
+  Transform.create(uninstall, { position: Vector3.create(32, -5, 30), scale: Vector3.create(4.2, 0.35, 4.2) })
+  MeshRenderer.setCylinder(uninstall, 0.5, 0.5)
+  Material.setPbrMaterial(uninstall, { albedoColor: Color4.create(0.85, 0.05, 0.05, 1), emissiveColor: Color3.create(1, 0.05, 0.03), emissiveIntensity: 3, roughness: 0.3 })
+  uninstallLabel = engine.addEntity()
+  Transform.create(uninstallLabel, { position: Vector3.create(32, -5, 30) })
+  TextShape.create(uninstallLabel, { text: 'UNINSTALL', fontSize: 4, textColor: Color4.create(1, 1, 1, 1), outlineWidth: 0.25, outlineColor: Color4.create(0.5, 0, 0, 1) })
+  Billboard.create(uninstallLabel, { billboardMode: BillboardMode.BM_Y })
+  uninstallLight = engine.addEntity()
+  Transform.create(uninstallLight, { position: Vector3.create(32, -5, 30) })
+  LightSource.create(uninstallLight, { type: LightSource.Type.Point({}), color: Color3.create(1, 0.1, 0.05), intensity: 6000, range: 8, active: false })
+}
+function placeUninstall() {
+  // somewhere in the open, away from the Mouse, about 9 m from you
+  const p = playerPos()
+  let best = Vector3.create(32, 0, 30)
+  let bestScore = -999
+  for (let i = 0; i < 16; i++) {
+    const q = clampArena(Vector3.create(rand(14, 50), 0, rand(18, 48)))
+    const score = Math.min(flat(q, B.pos), 16) - Math.abs(flat(q, p) - 9) * 0.8
+    if (flat(q, B.pos) > 8 && score > bestScore) {
+      bestScore = score
+      best = q
+    }
   }
+  uninstallPos = best
+  Transform.getMutable(uninstall).position = Vector3.create(best.x, 0.18, best.z)
+  Transform.getMutable(uninstallLabel).position = Vector3.create(best.x, 2.6, best.z)
+  Transform.getMutable(uninstallLight).position = Vector3.create(best.x, 1.5, best.z)
+  const l = LightSource.getMutableOrNull(uninstallLight)
+  if (l) l.active = true
+}
+function hideUninstall() {
+  if (!uninstall) return
+  uninstallPos = Vector3.create(-100, 0, -100)
+  Transform.getMutable(uninstall).position = Vector3.create(32, -5, 30)
+  Transform.getMutable(uninstallLabel).position = Vector3.create(32, -5, 30)
+  const l = LightSource.getMutableOrNull(uninstallLight)
+  if (l) l.active = false
 }
 
 function damageBoss(n: number, why: string) {
   if (state.phase !== 'boss') return
+  if (state.bossHp <= 0) return
   state.bossHp = Math.max(0, state.bossHp - n)
   setRage(mouse, 1 - state.bossHp / 100)
   play('progress')
@@ -567,7 +665,7 @@ function bossTick(dt: number, p: Vector3) {
     case 'stalk': {
       const d = flat(B.pos, prey)
       if (d > 9) {
-        const k = Math.min(1, ((angry ? 6 : 4.5) * dt) / d)
+        const k = Math.min(1, ((angry ? 5 : 4) * dt) / d)
         B.pos = clampArena(Vector3.create(B.pos.x + (prey.x - B.pos.x) * k, 0, B.pos.z + (prey.z - B.pos.z) * k))
       }
       B.yaw = yawTo(B.pos, prey)
@@ -578,7 +676,7 @@ function bossTick(dt: number, p: Vector3) {
         showTarget(B.aim, true, 1.2)
         play('lock')
       }
-      state.hint = 'Watch for the red target, then step out of it'
+      state.hint = flat(p, uninstallPos) < 2.4 ? 'Good! Wait for the red circle, then RUN off the button' : 'Stand on the red UNINSTALL button'
       break
     }
     case 'lock': {
@@ -590,7 +688,7 @@ function bossTick(dt: number, p: Vector3) {
         B.from = B.pos
         whipCable(mouse)
       }
-      state.hint = 'MOVE! It is about to pounce'
+      state.hint = 'RUN! Get out of the red circle'
       break
     }
     case 'pounce': {
@@ -602,9 +700,23 @@ function bossTick(dt: number, p: Vector3) {
         play('click')
         startShock(B.aim)
         pressButton(mouse, 'left')
+        play('slam')
         if (flat(p, B.aim) < 4) hurtPlayer('The Mouse slammed you!', B.aim)
         if (state.phase !== 'boss') return
         let free = false
+        if (flat(B.aim, uninstallPos) < 2.8) {
+          // it clicked its own UNINSTALL button
+          state.uninstalls++
+          state.flash = 0.2
+          play('crowd')
+          hideUninstall()
+          damageBoss(25, `IT CLICKED UNINSTALL! (${state.uninstalls} of 4)`)
+          if (state.phase !== 'boss') return
+          free = true
+          if (state.bossHp > 0) later(3.6, () => {
+            if (state.phase === 'boss') placeUninstall()
+          })
+        }
         if (decoy && flat(Transform.get(decoy).position, B.aim) < 3.2) {
           clearDecoy()
           play('delete')
@@ -612,7 +724,7 @@ function bossTick(dt: number, p: Vector3) {
         }
         B.mode = 'dizzy'
         B.t = 0
-        B.dizzyFor = free ? 3.5 : angry ? 1.8 : 2.2
+        B.dizzyFor = free ? 3.4 : angry ? 1.8 : 2.2
         setDizzy(mouse, true)
       }
       break
@@ -636,7 +748,7 @@ function bossTick(dt: number, p: Vector3) {
   // it keeps spitting pop-up ads at you
   if (clock >= B.nextAds && foes.length < 3 && B.mode === 'stalk') {
     spawnFoe('ad', clampArena(Vector3.create(B.pos.x + rand(-3, 3), 0, B.pos.z + rand(-3, 3))))
-    B.nextAds = clock + (angry ? 6 : 8)
+    B.nextAds = clock + (angry ? 9 : 12)
     banner('It spits a pop-up ad at you!', 1.4)
   }
 }
@@ -649,6 +761,7 @@ let powerPos = Vector3.create(32, 0, 46)
 function startFreeze() {
   if (state.phase !== 'boss') return
   state.phase = 'frozen'
+  hideUninstall()
   clearFoes()
   clearDecoy()
   showTarget(B.aim, false)
@@ -685,6 +798,7 @@ function shutdown() {
   later(1.6, typeNext)
   later(3.8, () => {
     play('win')
+    play('crowd')
     emote('Victory')
   })
   state.result = 'Saving your time...'
@@ -702,19 +816,22 @@ function lose() {
   state.retryIn = 5
   clearFoes()
   clearDecoy()
+  hideUninstall()
   showTarget(B.aim, false)
   setDizzy(mouse, false)
+  musicOn(false)
   play('lose')
-  popup('GAME OVER', `${state.playerName}.exe was deleted by the Mouse.
-
-Press E to try this part again.
-Press F to quit.`, 9999)
+  state.popupT = 0
+  state.guide = ''
+  lockMovement(true)
 }
 function retry() {
   state.popupT = 0
+  lockMovement(false)
   state.hearts = state.maxHearts
   if (retryStage === 'boss') {
     state.bossHp = 100
+    state.uninstalls = 0
     startBossIntro()
   } else {
     B.pos = Vector3.create(HOME.x, 0, HOME.z)
@@ -763,6 +880,12 @@ function resetToIntro() {
   setMouseVisible(mouse, true)
   setDizzy(mouse, false)
   setRage(mouse, 0.25)
+  setShell(mouse, false)
+  setMouseTint(mouse, 1, 0.07, 0.05)
+  standUp(mouse, false)
+  hideUninstall()
+  state.vsT = 0
+  lockMovement(false)
 }
 
 function startGame() {
@@ -774,36 +897,55 @@ function startGame() {
   state.used = { copy: false, cut: false, del: false }
   state.hearts = state.maxHearts
   state.bossHp = 100
+  state.uninstalls = 0
   state.guideDone = false
   state.wave = 0
-  play('startup')
-  musicOn(true)
+  musicOn(false)
   if (me) startRun(me.address, me.name)
   state.phase = 'bossIntro'
-  cinematic(true, Vector3.create(HOME.x, 2.6, HOME.z), Vector3.create(32, 4.5, 38))
+  // camera on the Mouse: it is lying on the desk like a normal mouse... then it stands up
+  cinematic(true, Vector3.create(HOME.x, 6, HOME.z), Vector3.create(32, 3.5, 36))
   setRage(mouse, 0.6)
-  popup('Mouse.exe', `Delete ${state.playerName}.exe?\n\n[ Yes ]      [ Yes ]`, 3.4)
-  later(0.8, () => pressButton(mouse, 'left'))
-  later(1.4, () => whipCable(mouse))
-  later(3.4, () => {
+  later(0.6, () => {
+    standUp(mouse, true)
+    play('roar')
+  })
+  later(1.5, () => {
+    whipCable(mouse)
+    play('whip')
+    spinWheel(mouse, true)
+  })
+  later(2.3, () => {
+    whipCable(mouse)
+    play('whip')
+    pressButton(mouse, 'left')
+    play('crowd')
+  })
+  later(3.6, () => {
     cinematic(false)
-    showCard('HOW TO PLAY', [
-      'The giant MOUSE wants to delete you. Take it down.',
-      'E (or left click): STRIKE whatever is next to you.',
-      'First it sends 2 waves of creatures. Kill them all.',
-      'After each wave, walk into the glowing cube to claim a power.',
-      'Then you fight the Mouse itself. You have 5 hearts.'
-    ], () => startWave(0))
+    spinWheel(mouse, false)
+    musicOn(true, 'arena')
+    state.threatPct = 0
+    showCard('MOUSE.EXE', [], () => {
+      showCard('HOW TO PLAY', [
+        'W A S D to move.  E (or left click) to STRIKE whatever is next to you.',
+        'The Mouse sends 2 waves of creatures. They drop from the sky. Kill them all.',
+        'After each wave, walk into the glowing cube to claim a power (keys 1 and 2).',
+        'Then the Mouse fights you itself. Trick it into clicking UNINSTALL.',
+        'You have 5 hearts. Lose them all and you are deleted.'
+      ], () => startWave(0), 'rules')
+    }, 'threat')
   })
 }
 
 // ================================================================ rules cards (nothing moves until you press E)
 let afterCard: (() => void) | null = null
-function showCard(title: string, lines: string[], next: () => void) {
+function showCard(title: string, lines: string[], next: () => void, kind: 'threat' | 'rules' = 'rules') {
   state.phase = 'card'
+  state.cardKind = kind
   state.cardTitle = title
   state.cardLines = lines
-  state.cardFoot = 'Press E to start   |   F to quit'
+  state.cardFoot = kind === 'threat' ? 'Press E to continue' : 'Press E to START   |   F to quit'
   state.popupT = 0
   afterCard = next
   lockMovement(true)
@@ -828,7 +970,9 @@ export function setupGame() {
   Transform.create(throneBlock, { position: Vector3.create(HOME.x, 1.5, HOME.z), scale: Vector3.create(8, 3, 12) })
   MeshCollider.setBox(throneBlock)
   placeMouse(mouse, HOME, 180)
+  standUp(mouse, false, true)
   setRage(mouse, 0.25)
+  setupUninstall()
   target = createTarget()
   wheel = createWheel()
   powerBtn = createPowerButton()
@@ -860,6 +1004,13 @@ export function setupGame() {
       if (state.claimT <= 0) state.claimCard = ''
     }
     if (state.flash > 0) state.flash -= dt
+    if (state.vsT > 0) state.vsT -= dt
+    if (state.phase === 'card' && state.cardKind === 'threat') state.threatPct = Math.min(0.97, state.threatPct + dt * 0.22)
+    if (state.phase === 'boss' && uninstall) {
+      const pulse = 1 + 0.08 * Math.sin(clock * 6)
+      const t = Transform.getMutable(uninstall)
+      if (t.position.y > 0) t.scale = Vector3.create(4.2 * pulse, 0.35, 4.2 * pulse)
+    }
     if (invuln > 0) invuln -= dt
     if (strikeCool > 0) strikeCool -= dt
     if (state.phase !== 'intro' && state.phase !== 'shutdown') state.elapsed = (clock - state.t0) * 1000

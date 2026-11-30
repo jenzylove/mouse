@@ -46,7 +46,7 @@ function BossBar() {
   const sub = fighting
     ? state.dizzy
       ? 'DIZZY! Hit its eyes with E'
-      : 'Final fight'
+      : `Lure it onto UNINSTALL  ·  ${state.uninstalls} of 4`
     : state.phase === 'wave'
       ? `${WAVES[state.wave].name}  ·  ${state.left} left`
       : 'Guarded by its creatures'
@@ -101,8 +101,77 @@ function ClaimCard() {
   )
 }
 
+// the opening threat: a Windows style dialog that is busy deleting YOU
+function ThreatCard() {
+  if (state.phase !== 'card' || state.cardKind !== 'threat') return null
+  const pct = Math.floor(state.threatPct * 100)
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%', flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }} uiBackground={{ color: Color4.create(0.1, 0, 0, 0.6) }}>
+      <UiEntity uiTransform={{ width: 680, flexDirection: 'column' }} uiBackground={{ color: Color4.create(0.93, 0.94, 0.97, 0.98) }}>
+        <UiEntity uiTransform={{ height: 38, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: { left: 14, right: 6 } }} uiBackground={{ color: Color4.create(0.75, 0.05, 0.05, 1) }}>
+          <Label value="MOUSE.EXE" fontSize={18} color={WHITE} textAlign="middle-left" />
+          <UiEntity uiTransform={{ width: 30, height: 28, alignItems: 'center', justifyContent: 'center' }} uiBackground={{ color: Color4.create(0.4, 0.02, 0.02, 1) }}>
+            <Label value="X" fontSize={15} color={WHITE} />
+          </UiEntity>
+        </UiEntity>
+        <UiEntity uiTransform={{ flexDirection: 'column', padding: 26 }}>
+          <Label value="The Mouse runs this computer." fontSize={22} color={Color4.create(0.1, 0.1, 0.15, 1)} textAlign="middle-left" uiTransform={{ height: 32 }} />
+          <Label value={`It has decided to DELETE ${state.playerName}.exe`} fontSize={30} color={Color4.create(0.75, 0.05, 0.05, 1)} textAlign="middle-left" uiTransform={{ height: 44 }} />
+          <Label value={`Deleting ${state.playerName}.exe ...  ${pct}%`} fontSize={17} color={Color4.create(0.2, 0.2, 0.28, 1)} textAlign="middle-left" uiTransform={{ height: 28, margin: { top: 14 } }} />
+          <Bar value={state.threatPct} color={Color4.create(0.85, 0.1, 0.1, 1)} width={620} height={22} />
+          <Label value="Stop it. Beat its creatures, take their powers, then take the Mouse down." fontSize={17} color={Color4.create(0.1, 0.1, 0.15, 1)} textAlign="middle-left" uiTransform={{ height: 30, margin: { top: 16 } }} />
+        </UiEntity>
+        <UiEntity uiTransform={{ height: 56, alignItems: 'center', justifyContent: 'center', margin: { left: 26, right: 26, bottom: 22 } }} uiBackground={{ color: Color4.create(0.85, 0.6, 0.1, 1) }}>
+          <Label value="Press E to continue" fontSize={22} color={Color4.create(0.05, 0.05, 0.1, 1)} />
+        </UiEntity>
+      </UiEntity>
+    </UiEntity>
+  )
+}
+
+// fighting game style face off before the Mouse fight
+function Versus() {
+  if (state.vsT <= 0) return null
+  const fight = state.vsT < 0.9
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }} uiBackground={{ color: Color4.create(0, 0, 0, 0.45) }}>
+      {fight ? (
+        <Label value="FIGHT!" fontSize={120} color={GOLD} uiTransform={{ height: 150 }} />
+      ) : (
+        <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Label value={`${state.playerName}.exe`} fontSize={56} color={CYAN} uiTransform={{ width: 520, height: 80 }} textAlign="middle-right" />
+          <Label value="VS" fontSize={90} color={GOLD} uiTransform={{ width: 180, height: 110 }} />
+          <Label value="MOUSE.EXE" fontSize={56} color={RED} uiTransform={{ width: 520, height: 80 }} textAlign="middle-left" />
+        </UiEntity>
+      )}
+    </UiEntity>
+  )
+}
+
+// losing: a blue crash screen, nobody can miss it
+function CrashScreen() {
+  if (state.phase !== 'lost') return null
+  const BLUE = Color4.create(0.0, 0.36, 0.75, 1)
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start', padding: { left: '14%' } }} uiBackground={{ color: BLUE }}>
+      <Label value=":(" fontSize={140} color={WHITE} uiTransform={{ height: 170 }} textAlign="middle-left" />
+      <Label value={`${state.playerName}.exe was deleted.`} fontSize={44} color={WHITE} uiTransform={{ height: 64 }} textAlign="middle-left" />
+      <Label value="The Mouse won this round. You lost all your hearts." fontSize={24} color={WHITE} uiTransform={{ height: 40 }} textAlign="middle-left" />
+      <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: 40 } }}>
+        <UiEntity uiTransform={{ width: 300, height: 60, alignItems: 'center', justifyContent: 'center', margin: { right: 20 } }} uiBackground={{ color: WHITE }}>
+          <Label value="E   TRY AGAIN" fontSize={24} color={BLUE} />
+        </UiEntity>
+        <UiEntity uiTransform={{ width: 220, height: 60, alignItems: 'center', justifyContent: 'center' }} uiBackground={{ color: Color4.create(1, 1, 1, 0.25) }} onMouseDown={() => quitGame()}>
+          <Label value="F   QUIT" fontSize={24} color={WHITE} />
+        </UiEntity>
+      </UiEntity>
+      <Label value="Try again starts this part over with full hearts." fontSize={16} color={Color4.create(1, 1, 1, 0.75)} uiTransform={{ height: 30, margin: { top: 18 } }} textAlign="middle-left" />
+    </UiEntity>
+  )
+}
+
 function RulesCard() {
-  if (state.phase !== 'card' || !state.cardTitle) return null
+  if (state.phase !== 'card' || !state.cardTitle || state.cardKind !== 'rules') return null
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%', flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }} uiBackground={{ color: Color4.create(0, 0, 0, 0.55) }}>
       <UiEntity uiTransform={{ width: 780, flexDirection: 'column', alignItems: 'flex-start', padding: 28 }} uiBackground={{ color: Color4.create(0.02, 0.06, 0.16, 0.97) }}>
@@ -253,6 +322,9 @@ function Root() {
       <Popup />
       <QuitButton />
       <Tint />
+      <Versus />
+      <ThreatCard />
+      <CrashScreen />
     </UiEntity>
   )
 }

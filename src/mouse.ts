@@ -59,6 +59,10 @@ type Glow = { e: Entity; mul: number }
 type State = {
   root: Entity
   body: Entity
+  pose: Entity
+  shell: Entity[]
+  stand: number
+  standTo: number
   btn: { left: Entity; right: Entity }
   btnT: { left: number; right: number }
   wheel: Entity
@@ -99,8 +103,10 @@ export function createMouse(): Entity {
 
 export function createMouseScaled(scale: number, withLights: boolean): Entity {
   const root = node(undefined, V(0, 0, 0), undefined, V(scale, scale, scale))
-  // long and low like a real mouse, not a dome
-  const body = node(root, V(0, 0, 0), undefined, V(1, 0.82, 1.2))
+  // pose pivot: lying flat like a real mouse on a desk, or standing upright on its back end like a monster
+  const pose = node(root, V(0, 0, 0), Q(0, 180, 0))
+  const body = node(pose, V(0, 0, 0), undefined, V(1, 0.82, 1.2))
+  const shell: Entity[] = []
 
   const white = C4(0.93, 0.93, 0.96, 1)
   const white2 = C4(0.88, 0.89, 0.93, 1)
@@ -110,10 +116,10 @@ export function createMouseScaled(scale: number, withLights: boolean): Entity {
   const glow: Glow[] = []
 
   // ---- body: skirt, rim strip, egg (wide back sphere + narrower front sphere)
-  mk('cyl', body, V(0, 0.25, -0.1), V(3.95, 0.5, 5.9), white2, WG, 0.25, undefined, 0.1, 0.3)
+  shell.push(mk('cyl', body, V(0, 0.25, -0.1), V(3.95, 0.5, 5.9), white2, WG, 0.25, undefined, 0.1, 0.3))
   glow.push({ e: mk('cyl', body, V(0, 0.3, -0.1), V(4.08, 0.16, 6.02), C4(0.5, 0.04, 0.04, 1), red, 5), mul: 1.3 })
-  mk('sph', body, V(0, 0.9, -0.45), V(4.0, 3.4, 5.4), white, WG, 0.3, undefined, 0.1, 0.25)
-  mk('sph', body, V(0, 0.9, 1.15), V(3.0, 2.9, 3.5), white, WG, 0.3, undefined, 0.1, 0.25)
+  shell.push(mk('sph', body, V(0, 0.9, -0.45), V(4.0, 3.4, 5.4), white, WG, 0.3, undefined, 0.1, 0.25))
+  shell.push(mk('sph', body, V(0, 0.9, 1.15), V(3.0, 2.9, 3.5), white, WG, 0.3, undefined, 0.1, 0.25))
 
   // ---- seam between buttons (bright glowing line along the gap)
   const seamPiv = node(body, V(0, 2.5, 0), Q(BTN_REST, 0, 0))
@@ -140,31 +146,29 @@ export function createMouseScaled(scale: number, withLights: boolean): Entity {
       C4(1, 0.5, 0.4, 1), C3(1, 0.4, 0.25), 8, Q((-a * 180) / Math.PI, 0, 0))
   }
 
-  // ---- eyes (front face, +z) and angry brows
+  // ---- eyes on the top face just below the buttons: when it stands up they stare at you
   const eyes: Eye[] = []
   for (const side of [-1, 1]) {
-    const p = node(body, V(side * 0.78, 1.25, 2.52), Q(-8, side * 12, 0))
-    mk('sph', p, V(0, 0, -0.02), V(1.08, 1.08, 0.4), C4(0.02, 0.02, 0.03, 1), undefined, 0, undefined, 0.3, 0.3)
-    const iris = mk('sph', p, V(0, 0, 0.1), V(0.9, 0.9, 0.45), C4(1, 0.08, 0.04, 1), C3(1, 0.08, 0.04), 7, undefined, 0, 0.3)
-    const core = mk('sph', p, V(0, 0, 0.22), V(0.22, 0.22, 0.2), C4(1, 0.3, 0.2, 1), C3(1, 0.25, 0.1), 6, undefined, 0, 0.3)
-    mk('sph', p, V(0, 0, 0.3), V(0.11, 0.64, 0.16), C4(0, 0, 0, 1), undefined, 0, undefined, 0, 0.2)
+    const p = node(body, V(side * 0.88, 2.46, -0.62), Q(-90, 0, 0))
+    mk('sph', p, V(0, 0, -0.02), V(1.2, 1.2, 0.4), C4(0.02, 0.02, 0.03, 1), undefined, 0, undefined, 0.3, 0.3)
+    const iris = mk('sph', p, V(0, 0, 0.1), V(1.0, 1.0, 0.45), C4(1, 0.08, 0.04, 1), C3(1, 0.08, 0.04), 7, undefined, 0, 0.3)
+    const core = mk('sph', p, V(0, 0, 0.22), V(0.24, 0.24, 0.2), C4(1, 0.3, 0.2, 1), C3(1, 0.25, 0.1), 6, undefined, 0, 0.3)
+    mk('sph', p, V(0, 0, 0.3), V(0.12, 0.7, 0.16), C4(0, 0, 0, 1), undefined, 0, undefined, 0, 0.2)
     eyes.push({ iris, core })
     // angry brow, inner end lower
-    mk('box', body, V(side * 0.82, 1.86, 2.36), V(1.3, 0.3, 0.55), C4(0.04, 0.04, 0.05, 1), C3(0.5, 0.03, 0.03), 0.3,
-      Q(18, side * 12, side * 24), 0.5, 0.3)
+    mk('box', p, V(0, -0.78, 0.12), V(1.4, 0.3, 0.3), C4(0.04, 0.04, 0.05, 1), C3(0.5, 0.03, 0.03), 0.3, Q(0, 0, -side * 24), 0.5, 0.3)
   }
   let faceLight: Entity | undefined
   let floorLight: Entity | undefined
-  if (withLights) faceLight = light(body, V(0, 2.0, 4.2), C3(1, 0.1, 0.08), 3500, 14)
+  if (withLights) faceLight = light(pose, V(0, 5, 1), C3(1, 0.1, 0.08), 3500, 16)
 
   // ---- floor underglow (outside body so it does not pulse)
-  mk('cyl', root, V(0, 0.01, -0.1), V(8.0, 0.01, 10.6), C4(0, 0, 0, 0.45), undefined, 0, undefined, 0, 1)
-  const halo = mk('cyl', root, V(0, 0.018, -0.1), V(6.6, 0.01, 8.8), C4(0.5, 0.02, 0.02, 0.4), red, 2, undefined, 0, 1)
-  const halo2 = mk('cyl', root, V(0, 0.024, -0.1), V(5.0, 0.01, 7.0), C4(1, 0.1, 0.1, 0.35), red, 4, undefined, 0, 1)
+  const halo = mk('cyl', root, V(0, 0.018, 0), V(5.6, 0.01, 5.6), C4(0.5, 0.02, 0.02, 0.3), red, 2, undefined, 0, 1)
+  const halo2 = mk('cyl', root, V(0, 0.024, 0), V(4.2, 0.01, 4.2), C4(1, 0.1, 0.1, 0.25), red, 4, undefined, 0, 1)
   if (withLights) floorLight = light(root, V(0, 0.4, 0), C3(1, 0.05, 0.05), 2500, 9)
 
   // ---- dizzy stars
-  const starsPivot = node(root, V(0, 3.7, 0.6), undefined, V(0, 0, 0))
+  const starsPivot = node(root, V(0, 8.4, 0.6), undefined, V(0, 0, 0))
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2
     mk('sph', starsPivot, V(Math.cos(a) * 1.2, Math.sin(a * 2) * 0.1, Math.sin(a) * 1.2), V(0.3, 0.3, 0.3),
@@ -173,7 +177,7 @@ export function createMouseScaled(scale: number, withLights: boolean): Entity {
 
   // ---- cable tail (front, curving forward) and USB plug
   // the cable rises from its back and curls over like a scorpion tail, the USB plug as the stinger
-  const cableRoot = node(root, V(0, 1.3, -3.0), Q(0, 180, 0))
+  const cableRoot = node(pose, V(0, 0.7, 3.3), Quaternion.create(0, 0.7071, 0.7071, 0))
   const segs: Entity[] = []
   for (let i = 0; i < SEG_COUNT; i++) {
     const glowSeg = i % 3 === 1
@@ -186,16 +190,42 @@ export function createMouseScaled(scale: number, withLights: boolean): Entity {
   mk('box', plug, V(0, 0, 0.62), V(0.5, 0.14, 0.4), C4(0.02, 0.02, 0.03, 1), C3(1, 0.1, 0.05), 1.5, undefined, 0.5, 0.4)
 
   states.set(root, {
-    root, body, btn, btnT: { left: -1, right: -1 }, wheel, wheelAngle: 0, wheelFast: false, wheelSpeed: 40,
+    root, body, pose, shell, stand: 0, standTo: 0, btn, btnT: { left: -1, right: -1 }, wheel, wheelAngle: 0, wheelFast: false, wheelSpeed: 40,
     eyes, glow, faceLight, floorLight, halo, halo2, segs, plug, cableRoot, starsPivot,
     rage: 0, t: Math.random() * 10, whipT: -1, rimTimer: 0, eyeTimer: 0, visible: true, yaw: 0,
     scale, dizzy: false, tint: C3(1, 0.07, 0.05)
   })
   const s = states.get(root)!
+  applyPose(s)
   poseCable(s)
   applyEyes(s, 1)
   applyRim(s, 1)
   return root
+}
+
+// 0 = lying flat on the desk like a real mouse, 1 = standing upright on its back end facing you
+function applyPose(s: State) {
+  const k = s.stand
+  const e = k * k * (3 - 2 * k)
+  const t = Transform.getMutable(s.pose)
+  t.rotation = Q(-90 * e, 180, 0)
+  t.position = V(0, 3.85 * e, 0.6 * e)
+}
+export function standUp(root: Entity, on: boolean, instant = false): void {
+  const s = states.get(root)
+  if (!s) return
+  s.standTo = on ? 1 : 0
+  if (instant) {
+    s.stand = s.standTo
+    applyPose(s)
+  }
+}
+export function setShell(root: Entity, dark: boolean): void {
+  const s = states.get(root)
+  if (!s) return
+  const c = dark ? C4(0.07, 0.07, 0.09, 1) : C4(0.93, 0.93, 0.96, 1)
+  const g = dark ? C3(0.4, 0.02, 0.02) : C3(0.85, 0.88, 1)
+  for (const e of s.shell) setMat(e, c, g, dark ? 0.6 : 0.3, dark ? 0.6 : 0.1, dark ? 0.2 : 0.25)
 }
 
 export function placeMouse(root: Entity, pos: Vector3, yawDeg: number): void {
@@ -338,6 +368,13 @@ export function mouseTick(root: Entity, dt: number): void {
   const s = states.get(root)
   if (!s || !s.visible) return
   s.t += dt
+
+  // standing up / lying down
+  if (s.stand !== s.standTo) {
+    const step = dt / 0.9
+    s.stand = s.standTo > s.stand ? Math.min(s.standTo, s.stand + step) : Math.max(s.standTo, s.stand - step)
+    applyPose(s)
+  }
 
   // breathing
   const br = 1 + 0.03 * Math.sin(s.t * (1.6 + s.rage * 1.4))
