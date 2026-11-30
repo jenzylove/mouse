@@ -410,6 +410,7 @@ function tickFoes(dt: number, p: Vector3) {
 
 // ================================================================ striking
 let strikeCool = 0
+let eyeHits = 0
 function strike() {
   if (strikeCool > 0) return
   if (state.phase !== 'wave' && state.phase !== 'boss') return
@@ -449,8 +450,9 @@ function strike() {
       if (state.left <= 0 && state.phase === 'wave') waveCleared()
     }
   }
-  if (state.phase === 'boss' && B.mode === 'dizzy' && flat(B.pos, p) < 5.5) {
+  if (state.phase === 'boss' && B.mode === 'dizzy' && flat(B.pos, p) < 5.5 && eyeHits < 3) {
     hitSomething = true
+    eyeHits++
     damageBoss(4, 'You hit its EYES!')
   }
   play(hitSomething ? 'punch' : 'guard')
@@ -464,7 +466,7 @@ function waveCleared() {
   state.phase = 'claim'
   const id = WAVES[state.wave].reward
   const p = playerPos()
-  rewardPos = clampArena(Vector3.create(p.x, 0, p.z + 4))
+  rewardPos = clampArena(Vector3.create(p.x, 0, p.z + 4 > 44 ? p.z - 4 : p.z + 4))
   reward = engine.addEntity()
   Transform.create(reward, { position: Vector3.create(rewardPos.x, 1.3, rewardPos.z), scale: Vector3.create(1.2, 1.2, 1.2) })
   MeshRenderer.setBox(reward)
@@ -491,6 +493,7 @@ function claimReward() {
 
 // ================================================================ boss fight
 function startBossIntro() {
+  state.bossStage = true
   setDizzy(mouse, false)
   showTarget(B.aim, false)
   clearFoes()
@@ -531,18 +534,19 @@ function startBossIntro() {
     cinematic(false)
     spinWheel(mouse, false)
     musicOn(true, 'boss')
-    play('crowd')
-    state.vsT = 2.6
-  })
-  later(5.6, () => {
     placeUninstall()
     showCard('BEAT THE MOUSE', [
       'Find the red UNINSTALL button on the floor and stand on it.',
       'The Mouse aims a RED CIRCLE at you. Run off the button before it lands!',
-      'It slams its own UNINSTALL button: big damage. Do it 4 times.',
+      'It slams its own UNINSTALL button: each slam takes a quarter of its health.',
       'After every landing it is DIZZY: run in close and press E to hit its eyes.',
       'Press 1 for CUT (stuns it) and 2 for DELETE (a big hit up close).'
-    ], () => startBossFight(), 'rules')
+    ], () => {
+      state.phase = 'bossIntro'
+      play('crowd')
+      state.vsT = 2.6
+      later(2.4, () => startBossFight())
+    }, 'rules')
   })
 }
 
@@ -661,6 +665,7 @@ export function usePower(id: PowerId) {
   } else if (id === 'cut') {
     whipCable(mouse)
     B.mode = 'dizzy'
+    eyeHits = 0
     B.t = 0
     B.dizzyFor = 6
     showTarget(B.aim, false)
@@ -743,6 +748,7 @@ function bossTick(dt: number, p: Vector3) {
           free = true
         }
         B.mode = 'dizzy'
+        eyeHits = 0
         B.t = 0
         B.dizzyFor = free ? 3.4 : angry ? 1.8 : 2.2
         setDizzy(mouse, true)
@@ -825,6 +831,7 @@ let powerPos = Vector3.create(32, 0, 46)
 function startFreeze() {
   if (state.phase !== 'boss') return
   state.phase = 'frozen'
+  state.dizzy = false
   hideUninstall()
   clearFoes()
   clearDecoy()
@@ -965,6 +972,7 @@ function startGame() {
   state.hearts = state.maxHearts
   state.bossHp = 100
   state.uninstalls = 0
+  state.bossStage = false
   state.guideDone = false
   state.wave = 0
   musicOn(false)
@@ -1130,11 +1138,7 @@ export function setupGame() {
         state.hint = state.guide
           ? ''
           : state.wave === 1
-            ? foes.some((f) => f.mode === 'rest')
-              ? 'Hit the DIZZY Mini Mouse! Run to it and press E'
-              : foes.some((f) => f.mode === 'lock')
-                ? 'Red circle! Step out of it'
-                : `Mini Mice: ${state.left} left. Dodge their jump, then hit them`
+            ? `Popup ads and Bugs: ${state.left} left  ·  press E when one is close`
             : `${WAVES[state.wave].name}: ${state.left} left  ·  E to strike`
         return
       }
@@ -1186,9 +1190,8 @@ export function setupGame() {
           return
         }
         if (d < 1.8 && invuln <= 0) {
-          state.flash = 0.4
           invuln = 1.2
-          play('hurt')
+          play('click')
           wheelPos = Vector3.create(wheelPos.x + (wheelPos.x - p.x) * 3, 0, wheelPos.z + (wheelPos.z - p.z) * 3)
         }
         return

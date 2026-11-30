@@ -14,7 +14,7 @@ const GOLD = Color4.create(1, 0.82, 0.3, 1)
 const CYAN = Color4.create(0.35, 0.9, 1, 1)
 
 const playing = () => state.phase !== 'intro' && state.phase !== 'shutdown'
-const bossOn = () => state.phase === 'boss' || state.phase === 'bossIntro' || state.phase === 'frozen'
+const bossOn = () => state.phase === 'boss' || state.phase === 'frozen' || (state.phase === 'bossIntro' && state.bossStage)
 
 function Bar(props: { value: number; color: Color4; width: number; height?: number }) {
   const v = Math.max(0, Math.min(1, props.value))
@@ -45,7 +45,9 @@ function BossBar() {
   if (!playing()) return null
   const fighting = bossOn()
   const title = state.phase === 'frozen' ? 'MOUSE.EXE (Not Responding)' : 'MOUSE.EXE'
-  const sub = fighting
+  const sub = state.phase === 'frozen'
+    ? 'Follow the green light to the POWER button'
+    : fighting
     ? state.dizzy
       ? 'DIZZY! Hit its eyes with E'
       : `UNINSTALL ${state.uninstalls}/4  ·  stand on the red button, run when the circle shows`
@@ -269,7 +271,7 @@ function Board() {
   if (state.phase !== 'intro') return null
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 24, right: 24 }, width: 300, flexDirection: 'column', padding: 12 }} uiBackground={{ color: INK }}>
-      <Label value="TODAY'S FASTEST   (build 5)" fontSize={14} color={GOLD} uiTransform={{ height: 20 }} textAlign="middle-left" />
+      <Label value="TODAY'S FASTEST" fontSize={14} color={GOLD} uiTransform={{ height: 20 }} textAlign="middle-left" />
       {!state.serverOk ? (
         <Label value="Scoreboard offline" fontSize={13} color={DIM} uiTransform={{ height: 20 }} textAlign="middle-left" />
       ) : state.board.length === 0 ? (

@@ -31,6 +31,7 @@ export const state = {
   threatPct: 0,
   vsT: 0,
   uninstalls: 0,
+  bossStage: false,
   cardLines: [] as string[],
   cardFoot: '',
   claimT: 0,
