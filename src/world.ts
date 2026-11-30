@@ -319,8 +319,7 @@ export function buildDesktop(): void {
   const pg = C3(0.2, 0.95, 1)
   const ec = C4(0.7, 0.1, 0.12, 1)
   const eg = C3(1, 0.15, 0.2)
-  rect(DUEL_PLAYER.x, DUEL_PLAYER.z - 0.4, 6, 3.4, 0.14, 0.08, pc, pg, 2.5, (e) => reg(e, 'glow', pc, pg, 2.5))
-  rect(DUEL_ENEMY.x, DUEL_ENEMY.z + 0.4, 6, 3.4, 0.14, 0.08, ec, eg, 2.5, (e) => reg(e, 'glow', ec, eg, 2.5))
+  void pc, pg, ec, eg
 
   // lights
   const spot = engine.addEntity()

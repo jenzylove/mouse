@@ -207,7 +207,11 @@ function placeFoe(f: Foe, look: Vector3) {
   const yaw = yawTo(f.pos, look)
   if (f.kind === 'mini') placeMouseAt(f.e, Vector3.create(f.pos.x, f.y, f.pos.z), yaw)
   else placeEnemy(f.e, Vector3.create(f.pos.x, f.y, f.pos.z), yaw)
-  if (f.mark) Transform.getMutable(f.mark).position = Vector3.create(f.pos.x, f.y + 4.2, f.pos.z)
+  if (f.mark) {
+    const t = Transform.getMutable(f.mark)
+    t.position = Vector3.create(f.pos.x, f.y + 4.2, f.pos.z)
+    t.scale = foes.length <= 2 ? Vector3.create(0.18, 5, 0.18) : Vector3.Zero()
+  }
 }
 function dropMark(f: Foe) {
   if (f.mark) engine.removeEntity(f.mark)
@@ -760,11 +764,12 @@ function bossTick(dt: number, p: Vector3) {
       const near = flat(B.pos, p) < 10
       const canDel = state.owned.del && !state.used.del
       const canCut = state.owned.cut && !state.used.cut
-      if (canDel && near) state.hint = 'Press 2 now: DELETE it! One big hit'
+      if (state.bossHp <= 0) state.hint = ''
+      else if (canDel && near) state.hint = 'Press 2 now: DELETE it! One big hit'
       else if (canDel) state.hint = 'Run close, then press 2 for DELETE (a big hit)'
       else if (canCut) state.hint = 'Press 1 now: CUT its cable, it stays stunned for 6 seconds'
       else state.hint = 'It is DIZZY! Run in close and press E to hit its eyes'
-      if (!powerTipShown && (canDel || canCut)) {
+      if (!powerTipShown && state.bossHp > 0 && (canDel || canCut)) {
         powerTipShown = true
         state.guide = canDel ? 'Press 2: DELETE' : 'Press 1: CUT'
         state.guideSub = 'Use the powers you claimed while it is dizzy. 1 CUT keeps it stunned. 2 DELETE is a big hit up close.'
@@ -850,15 +855,28 @@ function startFreeze() {
   raisePowerButton(powerBtn, powerPos)
   showBeacon(true)
 }
+let shrinkT = -1
 function shutdown() {
   state.phase = 'shutdown'
+  state.dizzy = false
   showBeacon(false)
   showWheel(wheel, false)
-  setMouseVisible(mouse, false)
-  play('shutdown')
-  setMood('black')
-  state.tint = 'black'
   state.elapsed = (clock - state.t0) * 1000
+  // camera on the Mouse: it spins and shrinks away as it is uninstalled
+  const pp = playerPos()
+  cinematic(true, Vector3.create(B.pos.x, 4, B.pos.z), Vector3.create(pp.x + (pp.x - B.pos.x) * 0.25, 5, pp.z + (pp.z - B.pos.z) * 0.25))
+  setDizzy(mouse, false)
+  spinWheel(mouse, true)
+  play('roar')
+  shrinkT = 0
+  later(1.5, () => {
+    shrinkT = -1
+    setMouseVisible(mouse, false)
+    cinematic(false)
+    play('shutdown')
+    setMood('black')
+    state.tint = 'black'
+  })
   const full = ['Shutting down...', '', 'Mouse.exe deleted.', `Winner: ${state.playerName}`].join('\n')
   state.typed = ''
   let i = 0
@@ -868,8 +886,8 @@ function shutdown() {
     i++
     later(0.045, typeNext)
   }
-  later(1.6, typeNext)
-  later(3.8, () => {
+  later(3.1, typeNext)
+  later(5.3, () => {
     play('win')
     play('crowd')
     emote('Victory')
@@ -877,7 +895,7 @@ function shutdown() {
   state.result = 'Saving your time...'
   if (me) finishRun(me.address, me.name, 5, () => loadBoard(() => setWinnerIcons(state.board)))
   else state.result = 'Your avatar could not be read, so this time was not saved.'
-  later(16, () => resetToIntro())
+  later(17.5, () => resetToIntro())
 }
 
 // ================================================================ losing, quitting, resetting
@@ -959,6 +977,8 @@ function resetToIntro() {
   standUp(mouse, false)
   hideUninstall()
   state.vsT = 0
+  state.dizzy = false
+  shrinkT = -1
   lockMovement(false)
 }
 
@@ -973,6 +993,8 @@ function startGame() {
   state.bossHp = 100
   state.uninstalls = 0
   state.bossStage = false
+  state.dizzy = false
+  shrinkT = -1
   state.guideDone = false
   state.wave = 0
   musicOn(false)
@@ -1092,6 +1114,13 @@ export function setupGame() {
     if (state.phase !== 'intro' && state.phase !== 'shutdown') state.elapsed = (clock - state.t0) * 1000
 
     mouseTick(mouse, dt)
+    if (shrinkT >= 0) {
+      shrinkT += dt
+      const k = Math.min(1, shrinkT / 1.4)
+      const sc = BOSS_SCALE * Math.max(0.02, 1 - k * k)
+      Transform.getMutable(mouse).scale = Vector3.create(sc, sc, sc)
+      placeMouseAt(mouse, Vector3.create(B.pos.x, k * 2, B.pos.z), B.yaw + k * 720)
+    }
     for (const f of foes) if (f.kind === 'mini') mouseTick(f.e, dt)
     tickShock(dt)
     if (pressed(InputAction.IA_SECONDARY)) quitGame()

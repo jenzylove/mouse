@@ -14,7 +14,7 @@ const GOLD = Color4.create(1, 0.82, 0.3, 1)
 const CYAN = Color4.create(0.35, 0.9, 1, 1)
 
 const playing = () => state.phase !== 'intro' && state.phase !== 'shutdown'
-const bossOn = () => state.phase === 'boss' || state.phase === 'frozen' || (state.phase === 'bossIntro' && state.bossStage)
+const bossOn = () => state.phase === 'boss' || state.phase === 'frozen' || ((state.phase === 'bossIntro' || state.phase === 'card') && state.bossStage)
 
 function Bar(props: { value: number; color: Color4; width: number; height?: number }) {
   const v = Math.max(0, Math.min(1, props.value))
