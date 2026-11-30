@@ -35,7 +35,7 @@ function mk(
   const e = engine.addEntity()
   Transform.create(e, { position: pos, scale, rotation: rot ?? Quaternion.Identity(), parent })
   if (kind === 'box') MeshRenderer.setBox(e)
-  else if (kind === 'cyl') MeshRenderer.setCylinder(e, 1, 1)
+  else if (kind === 'cyl') MeshRenderer.setCylinder(e, 0.5, 0.5) // scale = diameter, same as spheres
   else MeshRenderer.setSphere(e)
   setMat(e, c, g, gi, metal, rough)
   return e
