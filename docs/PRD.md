@@ -10,7 +10,7 @@ The final boss is a forty foot version of the reigning champion. Beat it fastest
 4. **Strike.** One of four pylons is lit. Bring the piece to it and the pylon fires a beam into the giant. The giant loses that wearable for real: it is stripped piece by piece as its health drops.
 5. **Phases.**
    - Phase 1: stomps only.
-   - Phase 2: a low sweep bar circles the arena (jump it), and the pylons light faster.
+   - Phase 2: a low sweep bar circles the arena (jump it), and the lit pylon moves if you take longer than 14 seconds.
    - Phase 3: the giant grows, double stomps, and taunts with the champion's emotes.
 6. **Win.** The giant kneels and bursts into its wearables. Your time posts. Beat today's best and you are crowned, so the giant everyone fights becomes you.
 7. **Lose.** Three hits and you are out. The giant celebrates. Retry in 10 seconds.
