@@ -2,6 +2,9 @@ import { engine, Entity, Transform, MeshRenderer, Material, LightSource, Materia
 import { Vector3, Quaternion, Color4, Color3 } from '@dcl/sdk/math'
 
 // Giant computer mouse boss. Local space: root at floor level, front (eyes, cable) toward +z.
+// Scale 1 is about 6 m long (z), 4 m wide (x), 2.6 m tall (y).
+// Glossy white shell, dark grey buttons, glowing seam, red scroll wheel, red base rim,
+// big angry red eyes on the front face, thick cable tail ending in a USB plug.
 
 type Kind = 'box' | 'cyl' | 'sph'
 const C4 = Color4.create
@@ -9,8 +12,10 @@ const C3 = Color3.create
 const V = Vector3.create
 const Q = Quaternion.fromEulerDegrees
 const ONE = V(1, 1, 1)
-const SEG_COUNT = 11
-const SEG_LEN = 0.9
+const SEG_COUNT = 9
+const SEG_LEN = 0.8
+const CABLE_Y = 0.45
+const CABLE_FLOOR = -0.15
 
 function setMat(e: Entity, c: Color4, g?: Color3, gi = 0, metal = 0.1, rough = 0.8) {
   Material.setPbrMaterial(e, {
@@ -49,7 +54,8 @@ function light(parent: Entity, pos: Vector3, color: Color3, intensity: number, r
 }
 
 // ---------------------------------------------------------------- state
-type Eye = { iris: Entity; sclera: Entity }
+type Eye = { iris: Entity; core: Entity }
+type Glow = { e: Entity; mul: number }
 type State = {
   root: Entity
   body: Entity
@@ -60,128 +66,144 @@ type State = {
   wheelFast: boolean
   wheelSpeed: number
   eyes: Eye[]
-  strips: Entity[]
-  faceLight: Entity
-  floorLight: Entity
-  sensor: Entity
+  glow: Glow[]
+  faceLight: Entity | undefined
+  floorLight: Entity | undefined
   halo: Entity
+  halo2: Entity
   segs: Entity[]
   plug: Entity
   cableRoot: Entity
+  starsPivot: Entity
   rage: number
   t: number
   whipT: number // seconds into whip, <0 means idle
   rimTimer: number
+  eyeTimer: number
   visible: boolean
   yaw: number
+  scale: number
+  dizzy: boolean
+  tint: Color3
 }
 
 const states = new Map<Entity, State>()
-const BTN_REST = 17
-const BTN_PRESS_ANGLE = 9
+const BTN_REST = 14
+const BTN_PRESS_ANGLE = 8
 const BTN_DUR = 0.35
 const WHIP_DUR = 0.6
 
 export function createMouse(): Entity {
-  const root = node(undefined, V(0, 0, 0))
+  return createMouseScaled(1, true)
+}
+
+export function createMouseScaled(scale: number, withLights: boolean): Entity {
+  const root = node(undefined, V(0, 0, 0), undefined, V(scale, scale, scale))
   const body = node(root, V(0, 0, 0))
 
-  const shell = C4(0.045, 0.045, 0.055, 1)
-  const shell2 = C4(0.07, 0.07, 0.085, 1)
-  const dark = C4(0.02, 0.02, 0.025, 1)
+  const white = C4(0.93, 0.93, 0.96, 1)
+  const white2 = C4(0.88, 0.89, 0.93, 1)
+  const WG = C3(0.85, 0.88, 1) // faint self light so the shell reads at night
+  const btnC = C4(0.17, 0.17, 0.2, 1)
+  const red = C3(1, 0.07, 0.05)
+  const glow: Glow[] = []
 
-  // ---- body: skirt, egg, top shell
-  mk('cyl', body, V(0, 0.25, 0), V(4.4, 0.5, 6.8), shell, undefined, 0, undefined, 0.85, 0.35)
-  mk('sph', body, V(0, 1.0, 0), V(4.5, 3, 7), shell, C3(0.3, 0.02, 0.02), 0.15, undefined, 0.9, 0.25)
-  mk('sph', body, V(0, 1.6, -0.1), V(4.3, 2.8, 6.2), shell2, undefined, 0, undefined, 0.95, 0.18)
+  // ---- body: skirt, rim strip, egg (wide back sphere + narrower front sphere)
+  mk('cyl', body, V(0, 0.25, -0.1), V(3.95, 0.5, 5.9), white2, WG, 0.25, undefined, 0.1, 0.3)
+  glow.push({ e: mk('cyl', body, V(0, 0.3, -0.1), V(4.08, 0.16, 6.02), C4(0.5, 0.04, 0.04, 1), red, 5), mul: 1.3 })
+  mk('sph', body, V(0, 0.9, -0.45), V(4.0, 3.4, 5.4), white, WG, 0.3, undefined, 0.1, 0.25)
+  mk('sph', body, V(0, 0.9, 1.15), V(3.0, 2.9, 3.5), white, WG, 0.3, undefined, 0.1, 0.25)
 
-  // ---- rim glow strips following the side curve
-  const strips: Entity[] = []
-  const zs = [-2.4, -1.2, 0, 1.2, 2.4]
-  for (const side of [-1, 1]) {
-    for (const z of zs) {
-      const xf = (zz: number) => 2.25 * Math.sqrt(Math.max(0.05, 0.84 - (zz / 3.5) * (zz / 3.5)))
-      const x = xf(z) + 0.03
-      const slope = (xf(z + 0.3) - xf(z - 0.3)) / 0.6
-      const yaw = (Math.atan(slope) * 180) / Math.PI
-      strips.push(
-        mk('box', body, V(side * x, 0.62, z), V(0.07, 0.11, 1.3), C4(0.3, 0.02, 0.02, 1), C3(1, 0.05, 0.05), 3, Q(0, side * yaw, 0))
-      )
-    }
-  }
+  // ---- seam between buttons (bright glowing line along the gap)
+  const seamPiv = node(body, V(0, 2.5, 0), Q(BTN_REST, 0, 0))
+  glow.push({ e: mk('box', seamPiv, V(0, -0.05, 1.2), V(0.16, 0.36, 2.5), C4(0.6, 0.05, 0.05, 1), red, 6), mul: 1.6 })
 
-  // ---- seam between buttons
-  mk('box', body, V(0, 2.82, 1.45), V(0.06, 0.08, 2.5), C4(0, 0, 0, 1), undefined, 0, Q(16, 0, 0), 0.5, 0.5)
-
-  // ---- buttons on pivots (pivot at back edge, box extends forward)
+  // ---- buttons on pivots (pivot at back edge, box extends forward), dark grey, raised, glowing edges
   const makeBtn = (side: number) => {
-    const piv = node(body, V(side * 0.8, 2.96, 0.35), Q(BTN_REST, 0, 0))
-    mk('box', piv, V(0, -0.1, 1.0), V(1.1, 0.55, 2.1), C4(0.09, 0.09, 0.105, 1), C3(0.5, 0.03, 0.03), 0.25, undefined, 0.9, 0.2)
-    // glowing front lip
-    mk('box', piv, V(0, 0.05, 2.02), V(1.0, 0.1, 0.06), C4(0.4, 0.02, 0.02, 1), C3(1, 0.08, 0.05), 3)
+    const piv = node(body, V(side * 0.74, 2.5, 0), Q(BTN_REST, 0, 0))
+    mk('box', piv, V(0, 0, 1.15), V(1.3, 0.34, 2.3), btnC, C3(0.6, 0.04, 0.04), 0.25, undefined, 0.4, 0.2)
+    glow.push({ e: mk('box', piv, V(0, 0.0, 2.32), V(1.3, 0.3, 0.07), C4(0.5, 0.04, 0.04, 1), red, 5), mul: 1 })
+    glow.push({ e: mk('box', piv, V(side * 0.66, 0.0, 1.15), V(0.07, 0.3, 2.3), C4(0.5, 0.04, 0.04, 1), red, 4), mul: 0.8 })
     return piv
   }
   const btn = { left: makeBtn(-1), right: makeBtn(1) }
 
-  // ---- scroll wheel
-  const wheel = node(body, V(0, 2.85, 1.2))
-  mk('cyl', wheel, V(0, 0, 0), V(0.54, 0.34, 0.54), C4(0.4, 0.02, 0.02, 1), C3(1, 0.06, 0.04), 4, Q(0, 0, 90))
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2
-    mk(
-      'box', wheel, V(0, Math.sin(a) * 0.27, Math.cos(a) * 0.27), V(0.36, 0.08, 0.1),
-      C4(1, 0.5, 0.4, 1), C3(1, 0.3, 0.2), 6, Q((-a * 180) / Math.PI, 0, 0)
-    )
+  // ---- scroll wheel between buttons, sticking up, red emissive with ribs
+  mk('box', body, V(0, 2.45, 0.9), V(0.55, 0.12, 1.0), C4(0.03, 0.03, 0.04, 1), undefined, 0, Q(BTN_REST, 0, 0))
+  const wheel = node(body, V(0, 2.55, 0.9))
+  const wheelCore = mk('cyl', wheel, V(0, 0, 0), V(0.6, 0.34, 0.6), C4(0.6, 0.04, 0.04, 1), C3(1, 0.1, 0.05), 5, Q(0, 0, 90))
+  glow.push({ e: wheelCore, mul: 1.4 })
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2
+    mk('box', wheel, V(0, Math.sin(a) * 0.31, Math.cos(a) * 0.31), V(0.38, 0.07, 0.12),
+      C4(1, 0.5, 0.4, 1), C3(1, 0.4, 0.25), 8, Q((-a * 180) / Math.PI, 0, 0))
   }
 
-  // ---- eyes and brows
+  // ---- eyes (front face, +z) and angry brows
   const eyes: Eye[] = []
   for (const side of [-1, 1]) {
-    const p = node(body, V(side * 1.0, 1.7, 2.55), Q(0, side * 12, 0))
-    const sclera = mk('sph', p, V(0, 0, 0), V(1.05, 1.15, 0.75), C4(1, 0.92, 0.9, 1), C3(1, 0.2, 0.15), 0.5, undefined, 0.0, 0.3)
-    const iris = mk('sph', p, V(0, 0, 0.22), V(0.72, 0.82, 0.4), C4(1, 0.1, 0.05, 1), C3(1, 0.1, 0.04), 5, undefined, 0, 0.3)
-    mk('sph', p, V(0, 0, 0.37), V(0.22, 0.58, 0.16), C4(0, 0, 0, 1), undefined, 0, undefined, 0, 0.2)
-    eyes.push({ iris, sclera })
+    const p = node(body, V(side * 0.78, 1.25, 2.52), Q(-8, side * 12, 0))
+    mk('sph', p, V(0, 0, -0.02), V(1.08, 1.08, 0.4), C4(0.02, 0.02, 0.03, 1), undefined, 0, undefined, 0.3, 0.3)
+    const iris = mk('sph', p, V(0, 0, 0.1), V(0.9, 0.9, 0.45), C4(1, 0.08, 0.04, 1), C3(1, 0.08, 0.04), 7, undefined, 0, 0.3)
+    const core = mk('sph', p, V(0, 0, 0.22), V(0.5, 0.5, 0.3), C4(1, 0.95, 0.9, 1), C3(1, 0.9, 0.8), 10, undefined, 0, 0.3)
+    mk('sph', p, V(0, 0, 0.3), V(0.11, 0.64, 0.16), C4(0, 0, 0, 1), undefined, 0, undefined, 0, 0.2)
+    eyes.push({ iris, core })
     // angry brow, inner end lower
-    mk('box', body, V(side * 1.05, 2.45, 2.35), V(1.55, 0.3, 0.6), C4(0.03, 0.03, 0.04, 1), C3(0.4, 0.02, 0.02), 0.2,
-      Q(14, side * 10, side * 24), 0.9, 0.3)
+    mk('box', body, V(side * 0.82, 1.86, 2.36), V(1.3, 0.3, 0.55), C4(0.04, 0.04, 0.05, 1), C3(0.5, 0.03, 0.03), 0.3,
+      Q(18, side * 12, side * 24), 0.5, 0.3)
   }
-  const faceLight = light(body, V(0, 2.0, 4.0), C3(1, 0.1, 0.08), 3500, 14)
+  let faceLight: Entity | undefined
+  let floorLight: Entity | undefined
+  if (withLights) faceLight = light(body, V(0, 2.0, 4.2), C3(1, 0.1, 0.08), 3500, 14)
 
-  // ---- floor decals (outside body pivot so they do not pulse)
-  mk('cyl', root, V(0, 0.012, 0), V(8.2, 0.01, 11.2), C4(0, 0, 0, 0.55), undefined, 0, undefined, 0, 1)
-  const halo = mk('cyl', root, V(0, 0.018, 0), V(6.2, 0.01, 9), C4(0.5, 0.02, 0.02, 0.35), C3(1, 0.05, 0.05), 1.5, undefined, 0, 1)
-  const sensor = mk('cyl', root, V(0, 0.024, 0), V(1.0, 0.01, 1.0), C4(1, 0.1, 0.1, 0.9), C3(1, 0.05, 0.05), 6, undefined, 0, 1)
-  const floorLight = light(root, V(0, 0.4, 0), C3(1, 0.05, 0.05), 2500, 9)
+  // ---- floor underglow (outside body so it does not pulse)
+  mk('cyl', root, V(0, 0.01, -0.1), V(8.0, 0.01, 10.6), C4(0, 0, 0, 0.45), undefined, 0, undefined, 0, 1)
+  const halo = mk('cyl', root, V(0, 0.018, -0.1), V(6.6, 0.01, 8.8), C4(0.5, 0.02, 0.02, 0.4), red, 2, undefined, 0, 1)
+  const halo2 = mk('cyl', root, V(0, 0.024, -0.1), V(5.0, 0.01, 7.0), C4(1, 0.1, 0.1, 0.35), red, 4, undefined, 0, 1)
+  if (withLights) floorLight = light(root, V(0, 0.4, 0), C3(1, 0.05, 0.05), 2500, 9)
 
-  // ---- cable tail
-  const cableRoot = node(root, V(0, 1.0, 3.3))
+  // ---- dizzy stars
+  const starsPivot = node(root, V(0, 3.7, 0.6), undefined, V(0, 0, 0))
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2
+    mk('sph', starsPivot, V(Math.cos(a) * 1.2, Math.sin(a * 2) * 0.1, Math.sin(a) * 1.2), V(0.3, 0.3, 0.3),
+      C4(1, 0.9, 0.2, 1), C3(1, 0.85, 0.1), 6)
+  }
+
+  // ---- cable tail (front, curving forward) and USB plug
+  const cableRoot = node(root, V(0, CABLE_Y, 2.8))
   const segs: Entity[] = []
   for (let i = 0; i < SEG_COUNT; i++) {
-    const r = 0.42 - (i / SEG_COUNT) * 0.12
-    const glow = i % 3 === 1
+    const glowSeg = i % 3 === 1
     segs.push(
-      mk('cyl', cableRoot, V(0, 0, i * SEG_LEN), V(r, SEG_LEN * 1.12, r), C4(0.03, 0.03, 0.035, 1),
-        glow ? C3(1, 0.05, 0.05) : undefined, glow ? 1.2 : 0, Q(90, 0, 0), 0.4, 0.45)
+      mk('cyl', cableRoot, V(0, 0, i * SEG_LEN), V(0.56, SEG_LEN * 1.12, 0.56), C4(0.12, 0.12, 0.14, 1),
+        glowSeg ? C3(1, 0.05, 0.05) : undefined, glowSeg ? 1.5 : 0, Q(90, 0, 0), 0.3, 0.45)
     )
   }
-  const plug = mk('box', cableRoot, V(0, 0, 10), V(0.85, 0.34, 1.2), C4(0.75, 0.78, 0.82, 1), undefined, 0, undefined, 1, 0.2)
-  mk('box', plug, V(0, 0, 0.75), V(0.6, 0.18, 0.5), C4(0.02, 0.02, 0.03, 1), C3(1, 0.1, 0.05), 1.5, undefined, 0.5, 0.4)
+  const plug = mk('box', cableRoot, V(0, 0, 8), V(0.7, 0.26, 0.9), C4(0.8, 0.82, 0.86, 1), undefined, 0, undefined, 1, 0.2)
+  mk('box', plug, V(0, 0, 0.62), V(0.5, 0.14, 0.4), C4(0.02, 0.02, 0.03, 1), C3(1, 0.1, 0.05), 1.5, undefined, 0.5, 0.4)
 
   states.set(root, {
     root, body, btn, btnT: { left: -1, right: -1 }, wheel, wheelAngle: 0, wheelFast: false, wheelSpeed: 40,
-    eyes, strips, faceLight, floorLight, sensor, halo, segs, plug, cableRoot,
-    rage: 0, t: Math.random() * 10, whipT: -1, rimTimer: 0, visible: true, yaw: 0
+    eyes, glow, faceLight, floorLight, halo, halo2, segs, plug, cableRoot, starsPivot,
+    rage: 0, t: Math.random() * 10, whipT: -1, rimTimer: 0, eyeTimer: 0, visible: true, yaw: 0,
+    scale, dizzy: false, tint: C3(1, 0.07, 0.05)
   })
-  poseCable(states.get(root)!)
-  applyRage(states.get(root)!, 1)
+  const s = states.get(root)!
+  poseCable(s)
+  applyEyes(s, 1)
+  applyRim(s, 1)
   return root
 }
 
 export function placeMouse(root: Entity, pos: Vector3, yawDeg: number): void {
+  placeMouseAt(root, V(pos.x, 0, pos.z), yawDeg)
+}
+
+export function placeMouseAt(root: Entity, pos: Vector3, yawDeg: number): void {
   const s = states.get(root)
   const t = Transform.getMutable(root)
-  t.position = V(pos.x, 0, pos.z)
+  t.position = V(pos.x, pos.y, pos.z)
   t.rotation = Q(0, yawDeg, 0)
   if (s) s.yaw = yawDeg
 }
@@ -201,6 +223,22 @@ export function setRage(root: Entity, rage: number): void {
   if (!s) return
   s.rage = Math.max(0, Math.min(1, rage))
   s.rimTimer = 0
+  s.eyeTimer = 0
+}
+
+export function setDizzy(root: Entity, on: boolean): void {
+  const s = states.get(root)
+  if (!s) return
+  s.dizzy = on
+  s.eyeTimer = 0
+  Transform.getMutable(s.starsPivot).scale = on ? V(1, 1, 1) : V(0, 0, 0)
+}
+
+export function setMouseTint(root: Entity, r: number, g: number, b: number): void {
+  const s = states.get(root)
+  if (!s) return
+  s.tint = C3(r, g, b)
+  s.rimTimer = 0
 }
 
 export function whipCable(root: Entity): void {
@@ -212,35 +250,56 @@ export function setMouseVisible(root: Entity, on: boolean): void {
   const s = states.get(root)
   if (!s) return
   s.visible = on
-  Transform.getMutable(root).scale = on ? V(1, 1, 1) : V(0, 0, 0)
+  const k = on ? s.scale : 0
+  Transform.getMutable(root).scale = V(k, k, k)
   for (const l of [s.faceLight, s.floorLight]) {
+    if (!l) continue
     const ls = LightSource.getMutableOrNull(l)
     if (ls) ls.active = on
   }
 }
 
 // ---------------------------------------------------------------- per frame
-function applyRage(s: State, flicker: number) {
+function applyEyes(s: State, flicker: number) {
   const r = s.rage
-  const gi = (5 + r * 9) * flicker
-  const g = C3(1, 0.1 - r * 0.07, 0.04 - r * 0.03)
-  for (const e of s.eyes) {
-    setMat(e.iris, C4(1, 0.08, 0.04, 1), g, gi, 0, 0.3)
-    setMat(e.sclera, C4(1, 0.92 - r * 0.3, 0.9 - r * 0.35, 1), C3(1, 0.2, 0.12), 0.5 + r * 1.2 * flicker, 0, 0.3)
+  if (s.dizzy) {
+    const yellow = Math.sin(s.t * 28) > 0
+    const c = yellow ? C4(1, 0.9, 0.2, 1) : C4(1, 1, 1, 1)
+    const g = yellow ? C3(1, 0.85, 0.1) : C3(1, 1, 1)
+    for (const e of s.eyes) {
+      setMat(e.iris, c, g, 7, 0, 0.3)
+      setMat(e.core, C4(1, 1, 1, 1), C3(1, 1, 0.9), yellow ? 6 : 10, 0, 0.3)
+    }
+  } else {
+    const gi = (7 + r * 8) * flicker
+    const g = C3(1, 0.1 - r * 0.07, 0.04 - r * 0.03)
+    for (const e of s.eyes) {
+      setMat(e.iris, C4(1, 0.08, 0.04, 1), g, gi, 0, 0.3)
+      setMat(e.core, C4(1, 0.95 - r * 0.1, 0.9 - r * 0.2, 1), C3(1, 0.9, 0.8), (10 + r * 4) * flicker, 0, 0.3)
+    }
   }
-  const fl = LightSource.getMutableOrNull(s.faceLight)
-  if (fl && s.visible) fl.intensity = (3000 + r * 7000) * flicker
+  if (s.faceLight) {
+    const fl = LightSource.getMutableOrNull(s.faceLight)
+    if (fl && s.visible) fl.intensity = (3000 + r * 7000) * flicker
+  }
 }
 
 function applyRim(s: State, pulse: number) {
   const r = s.rage
-  const gi = (2.5 + r * 6) * pulse
-  const g = C3(1, 0.07 - r * 0.04, 0.05 - r * 0.03)
-  for (const e of s.strips) setMat(e, C4(0.3, 0.02, 0.02, 1), g, gi)
-  setMat(s.halo, C4(0.5, 0.02, 0.02, 0.3 + r * 0.25), g, 1 + r * 2.5 * pulse, 0, 1)
-  setMat(s.sensor, C4(1, 0.1, 0.1, 0.9), g, 4 + r * 6 * pulse, 0, 1)
-  const fl = LightSource.getMutableOrNull(s.floorLight)
-  if (fl && s.visible) fl.intensity = (2000 + r * 4000) * pulse
+  const t = s.tint
+  const base = (3 + r * 6) * pulse
+  const g = C3(t.r, Math.max(0, t.g - r * 0.03), Math.max(0, t.b - r * 0.02))
+  const alb = C4(t.r * 0.5, t.g * 0.5, t.b * 0.5, 1)
+  for (const p of s.glow) setMat(p.e, alb, g, base * p.mul)
+  setMat(s.halo, C4(t.r * 0.5, t.g * 0.3, t.b * 0.3, 0.3 + r * 0.25), g, 1 + r * 2.5 * pulse, 0, 1)
+  setMat(s.halo2, C4(t.r, t.g, t.b, 0.3), g, 3 + r * 5 * pulse, 0, 1)
+  if (s.floorLight) {
+    const fl = LightSource.getMutableOrNull(s.floorLight)
+    if (fl && s.visible) {
+      fl.intensity = (2000 + r * 4000) * pulse
+      fl.color = g
+    }
+  }
 }
 
 function poseCable(s: State) {
@@ -250,31 +309,28 @@ function poseCable(s: State) {
   const env = whipping ? Math.sin(Math.PI * u) : 0
   const swayAmp = 7 + s.rage * 8
   let yaw = 0
-  let pitch = 22
+  let pitch = 12
   let px = 0, py = 0, pz = 0
   for (let i = 0; i < SEG_COUNT; i++) {
     const f = i / (SEG_COUNT - 1)
-    // idle sway as a travelling wave; whip adds a big fast wave plus lift
+    yaw += i >= 1 ? 5 : 0 // constant curve so it reads as a tail
     yaw += swayAmp * Math.sin(t * 2.0 - i * 0.7) * (0.35 + f * 0.5) * 0.35
     yaw += env * 38 * Math.sin(u * 16 - i * 0.9)
-    pitch = i < 2 ? 22 : Math.max(-10, 4 - env * (30 + f * 30))
+    pitch = i < 1 ? 14 : Math.max(-10, 0 - env * (30 + f * 30))
     const q = Q(pitch, yaw, 0)
     const dir = Vector3.rotate(V(0, 0, 1), q)
-    let cx = px + dir.x * SEG_LEN * 0.5
     let cy = py + dir.y * SEG_LEN * 0.5
-    let cz = pz + dir.z * SEG_LEN * 0.5
-    if (cy < -0.85) cy = -0.85 // cableRoot is 1 m above floor, keep tube on the floor
+    if (cy < CABLE_FLOOR) cy = CABLE_FLOOR
     const tr = Transform.getMutable(s.segs[i])
-    tr.position = V(cx, cy, cz)
+    tr.position = V(px + dir.x * SEG_LEN * 0.5, cy, pz + dir.z * SEG_LEN * 0.5)
     tr.rotation = Quaternion.multiply(q, Q(90, 0, 0))
     px += dir.x * SEG_LEN
-    py = Math.max(-0.85, py + dir.y * SEG_LEN)
+    py = Math.max(CABLE_FLOOR, py + dir.y * SEG_LEN)
     pz += dir.z * SEG_LEN
   }
-  const last = Quaternion.multiply(Q(pitch, yaw, 0), Quaternion.Identity())
-  const ld = Vector3.rotate(V(0, 0, 1), last)
+  const ld = Vector3.rotate(V(0, 0, 1), Q(pitch, yaw, 0))
   const pt = Transform.getMutable(s.plug)
-  pt.position = V(px + ld.x * 0.6, py + 0.05, pz + ld.z * 0.6)
+  pt.position = V(px + ld.x * 0.45, py + 0.02, pz + ld.z * 0.45)
   pt.rotation = Q(0, yaw, 0)
 }
 
@@ -287,16 +343,23 @@ export function mouseTick(root: Entity, dt: number): void {
   const br = 1 + 0.03 * Math.sin(s.t * (1.6 + s.rage * 1.4))
   Transform.getMutable(s.body).scale = V(1 + (br - 1) * 0.6, br, 1 + (br - 1) * 0.6)
 
-  // eyes flicker
-  const flicker = 1 + 0.12 * Math.sin(s.t * 23) * Math.sin(s.t * 7.3) + (Math.sin(s.t * 1.7) > 0.985 ? -0.4 : 0)
-  applyRage(s, flicker)
+  // eyes flicker (throttled, material writes are not free)
+  s.eyeTimer -= dt
+  if (s.eyeTimer <= 0) {
+    s.eyeTimer = s.dizzy ? 0.05 : 0.08
+    const flicker = 1 + 0.12 * Math.sin(s.t * 23) * Math.sin(s.t * 7.3) + (Math.sin(s.t * 1.7) > 0.985 ? -0.4 : 0)
+    applyEyes(s, flicker)
+  }
 
   // rim glow throttled
   s.rimTimer -= dt
   if (s.rimTimer <= 0) {
-    s.rimTimer = 0.1
+    s.rimTimer = 0.12
     applyRim(s, 1 + 0.15 * Math.sin(s.t * 3))
   }
+
+  // stars
+  if (s.dizzy) Transform.getMutable(s.starsPivot).rotation = Q(0, (s.t * 220) % 360, 0)
 
   // buttons
   for (const k of ['left', 'right'] as const) {

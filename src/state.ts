@@ -1,24 +1,17 @@
-export type Phase = 'intro' | 'tutorial' | 'duel' | 'grab' | 'bossIntro' | 'boss' | 'frozen' | 'shutdown' | 'lost'
-export type Move = 'strike' | 'guard' | 'power'
-export type PowerId = 'copy' | 'cut' | 'undo'
-
+export type Phase = 'intro' | 'wave' | 'claim' | 'between' | 'bossIntro' | 'boss' | 'frozen' | 'shutdown' | 'lost'
+export type PowerId = 'copy' | 'cut' | 'del'
 export type BoardRow = { name: string; address: string; timeMs: number }
 
-export const PROGRAMS = [
-  { name: 'Virus.exe', hp: 64, power: 'copy' as PowerId, aggro: 0.6, color: { r: 0.2, g: 1, b: 0.3 } },
-  { name: 'Popup.exe', hp: 80, power: 'cut' as PowerId, aggro: 0.72, color: { r: 1, g: 0.85, b: 0.1 } },
-  { name: 'Firewall.exe', hp: 100, power: 'undo' as PowerId, aggro: 0.5, color: { r: 1, g: 0.3, b: 0.1 } }
+export const WAVES = [
+  { name: 'Wave 1: Bugs', reward: 'copy' as PowerId },
+  { name: 'Wave 2: Mini Mice', reward: 'cut' as PowerId },
+  { name: 'Wave 3: Pop-up Ads', reward: 'del' as PowerId }
 ]
 
-export const POWER_LABEL: Record<PowerId, string> = {
-  copy: 'COPY',
-  cut: 'CUT',
-  undo: 'UNDO'
-}
-export const POWER_HELP: Record<PowerId, string> = {
-  copy: 'drops a copy of you. The Cursor clicks the copy instead.',
-  cut: 'dashes you forward, out of any trap.',
-  undo: 'gives back one lost life.'
+export const POWER: Record<PowerId, { key: number; name: string; what: string }> = {
+  copy: { key: 1, name: 'COPY', what: 'Makes a copy of you. The Mouse pounces on the copy instead and gets dizzy.' },
+  cut: { key: 2, name: 'CUT', what: 'Cuts the Mouse cable. It loses power and is stunned for 6 seconds.' },
+  del: { key: 3, name: 'DELETE', what: 'One huge strike: a third of the Mouse health in one hit. Get close first.' }
 }
 
 export const state = {
@@ -26,30 +19,21 @@ export const state = {
   playerName: 'You',
   t0: 0,
   elapsed: 0,
-  // duel
-  program: 0,
-  playerHp: 100,
-  enemyHp: 60,
-  enemyMax: 60,
-  playerPow: 0,
-  enemyPow: 0,
-  roundLeft: 0,
-  roundMax: 2.6,
-  picked: '' as '' | Move,
-  busy: false,
-  tutStep: 0,
+  hearts: 5,
+  maxHearts: 5,
+  wave: 0,
+  left: 0,
+  total: 0,
+  owned: { copy: false, cut: false, del: false } as Record<PowerId, boolean>,
+  used: { copy: false, cut: false, del: false } as Record<PowerId, boolean>,
+  claimCard: '' as '' | PowerId,
+  claimT: 0,
+  bossHp: 100,
+  dizzy: false,
+  guideDone: false,
+  hint: '',
   guide: '',
   guideSub: '',
-  log: '',
-  // powers
-  owned: { copy: false, cut: false, undo: false } as Record<PowerId, boolean>,
-  used: { copy: false, cut: false, undo: false } as Record<PowerId, boolean>,
-  grabLeft: 0,
-  // boss
-  progress: 0,
-  lives: 3,
-  // screen
-  hint: '',
   banner: '',
   bannerT: 0,
   popupTitle: '',
