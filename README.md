@@ -17,27 +17,27 @@ World: **jdollar.dcl.eth**
 |---|---|
 | W A S D | Move |
 | Space | Jump |
-| E or left click | Strike |
-| 1 | COPY (after you claim it) |
-| 2 | CUT (after you claim it) |
-| 3 | DELETE (after you claim it) |
+| E or left click | Strike (also closes the rules screens) |
+| 1 | CUT (after you claim it) |
+| 2 | DELETE (after you claim it) |
 | F | Quit the game |
 
-You have 5 hearts. Walk toward the Mouse to start. Nothing attacks you until you have landed your first strike, and a box on screen tells you how.
+You have 5 hearts. Walk onto the desktop to start. A HOW TO PLAY screen explains everything first, and nothing moves until you press E.
 
 ## The fight
 
-1. **Arrival.** The Mouse sits on its throne at the far end of the desktop. A popup asks "Delete JDollar.exe?" (with your own name). Then it sends its first wave.
-2. **Wave 1: Bugs.** Five Bugs swarm you. Each one takes 2 hits. When the wave is dead, a power cube drops. Walk into it to claim **COPY**.
-3. **Wave 2: Mini Mice.** Three small copies of the Mouse. Each takes 3 hits. They pounce on a red circle that appears under you, then sit dizzy. Step out, then strike them. Claim **CUT**.
-4. **Wave 3: Popup ads.** Four popup ads fly at you, plus three Bugs. Close them all and claim **DELETE**.
-5. **The Mouse fight.** The Mouse comes down off its throne and locks a red target on you. It pounces with a shockwave and knockback. After each pounce it is dizzy, so run in and press E to hit its eyes. Each eye hit does 5 damage. It keeps spitting popup ads at you. Your powers help:
-   * **COPY** makes a decoy of you. The Mouse pounces on it and stays dizzy longer.
-   * **CUT** cuts its cable and stuns it for 6 seconds.
-   * **DELETE** does 34 damage when you are within 10 metres.
-6. **The finale.** At 0 health the Mouse shows Not Responding and the world turns blue. A spinning loading wheel chases you. Lead it onto the giant power button. The screen goes black and the game types the winner screen with your name.
+1. **Arrival.** The Mouse sits at the far end of the desktop, red eyes on you. A popup asks "Delete JDollar.exe?" (with your own name). It stays at the back, watching, while its creatures fight you.
+2. **Wave 1: Bugs.** Five Bugs swarm you. Each one takes 2 hits, and they only start biting after your first kill. When the wave is dead, a glowing cube drops. Walk into it to claim **CUT**. A card tells you what it does.
+3. **Wave 2: Popup ads.** Four popup ads fly at you, plus three Bugs. Hit them all and claim **DELETE**.
+4. **The Mouse fight.** The Mouse leaps from the back of the desktop into the arena. A BEAT THE MOUSE screen explains the fight:
+   * A red circle appears under you: run out of it, the Mouse is about to land there with a shockwave.
+   * After it lands it is dizzy, with stars over its head: run in and press E to hit its eyes.
+   * It keeps spitting popup ads at you.
+   * **1 CUT** cuts its cable and stuns it for 6 seconds.
+   * **2 DELETE** takes a third of its health in one hit when you stand close.
+5. **The finale.** At 0 health the Mouse shows Not Responding and the world turns blue. A spinning loading wheel chases you. Lead it onto the giant power button. The screen goes black and types the winner screen with your name.
 
-Each wave clear fills your hearts again. If you run out of hearts, the screen says GAME OVER. Press E to retry the current part, or F to quit.
+Each wave clear fills your hearts again. If you run out of hearts, the screen says GAME OVER. Press E to retry that part, or F to quit.
 
 ## Why come back
 
