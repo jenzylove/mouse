@@ -12,6 +12,7 @@ import {
 import { state, Look } from './state'
 import { pylons, setPylonLit, setGateLit, mat } from './arena'
 import { loadChampion, startRun, finishRun } from './crown'
+import { play } from './sfx'
 
 const RED = Color3.create(1, 0.15, 0.1)
 const GOLD = Color3.create(1, 0.75, 0.3)
@@ -171,10 +172,12 @@ function stomp() {
     spawnRing(clampToArena(Vector3.add(p, off), 1), radius, dur + 0.5)
   }
   bossEmote('hammer')
+  play('warn')
 }
 
 function impact(r: Ring) {
   r.done = true
+  play('stomp')
   // flash the ring bright, then remove it
   mat(r.e, Color4.create(1, 0.6, 0.3, 1), GOLD, 8)
   Tween.createOrReplace(r.e, {
@@ -210,6 +213,7 @@ function pickUp(i: number) {
   engine.removeEntity(s.e)
   shards.splice(i, 1)
   state.carrying = true
+  play('pickup')
   carriedHolder = engine.addEntity()
   AvatarAttach.create(carriedHolder, { anchorPointId: AvatarAnchorPointType.AAPT_NAME_TAG })
   carried = engine.addEntity()
@@ -250,6 +254,7 @@ function fireBeam() {
   t.rotation = Quaternion.fromToRotation(Vector3.Up(), Vector3.normalize(dir))
   t.scale = Vector3.create(0.45, len / 2, 0.45)
   beamT = 0.6
+  play('beam')
 
   const cross = clock - lastOtherBeam < 3
   const dmg = cross ? 3 : 1
@@ -329,6 +334,7 @@ function hurt() {
   state.lives--
   invuln = INVULN_S
   state.flash = 0.5
+  play('hurt')
   triggerEmote({ predefinedEmote: 'getHit' }).catch(() => {})
   if (state.lives <= 0) lose()
 }
@@ -377,6 +383,7 @@ function win() {
   sweepState = 'off'
   bossEmote('knockOut')
   banner('THE EFFIGY FALLS', 3)
+  play('win')
   triggerEmote({ predefinedEmote: 'Victory' }).catch(() => {})
   state.result = 'Sending your time to the crown...'
   const look = lookFromPlayer() ?? playerLook
@@ -395,6 +402,7 @@ function lose() {
   dropCarried()
   bossEmote('Victory')
   banner('THE EFFIGY WINS', 3)
+  play('lose')
 }
 
 function backToGate() {

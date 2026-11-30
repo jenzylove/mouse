@@ -1,6 +1,6 @@
 import {
   engine, Entity, Transform, MeshRenderer, MeshCollider, Material, TextShape, Billboard,
-  BillboardMode, ColliderLayer
+  BillboardMode, ColliderLayer, LightSource
 } from '@dcl/sdk/ecs'
 import { Vector3, Quaternion, Color4, Color3 } from '@dcl/sdk/math'
 import { CENTER, ARENA_RADIUS, PYLON_RADIUS, GATE_POS } from './config'
@@ -35,7 +35,7 @@ const STONE_DARK = Color4.create(0.06, 0.06, 0.08, 1)
 const GOLD = Color3.create(1, 0.72, 0.25)
 const CYAN = Color3.create(0.2, 0.95, 1)
 
-export type Pylon = { root: Entity; crystal: Entity; plate: Entity; pos: Vector3; top: Vector3 }
+export type Pylon = { root: Entity; crystal: Entity; plate: Entity; pos: Vector3; top: Vector3; light: Entity }
 export const pylons: Pylon[] = []
 export let gatePlate: Entity
 
@@ -89,7 +89,10 @@ export function buildArena() {
     piece(Vector3.create(x, 0.3, z), Vector3.create(2.2, 0.6, 2.2), 'box', STONE_DARK)
     const crystal = piece(Vector3.create(x, 7, z), Vector3.create(1.3, 1.3, 1.3), 'sphere', Color4.create(0.1, 0.2, 0.25, 1), CYAN, 0.2, false)
     const plate = piece(Vector3.create(x - Math.cos(a) * 2.2, 0.09, z - Math.sin(a) * 2.2), Vector3.create(1.6, 0.04, 1.6), 'cyl', Color4.create(0.1, 0.2, 0.25, 1), CYAN, 0.2, false)
-    pylons.push({ root, crystal, plate, pos: Vector3.create(x, 0, z), top: Vector3.create(x, 7, z) })
+    const light = engine.addEntity()
+    Transform.create(light, { position: Vector3.create(x, 7.5, z) })
+    LightSource.create(light, { type: LightSource.Type.Point({}), color: CYAN, intensity: 0, range: 14, active: true })
+    pylons.push({ root, crystal, plate, pos: Vector3.create(x, 0, z), top: Vector3.create(x, 7, z), light })
   }
 
   // the gate (start plate) on the south edge
@@ -97,6 +100,14 @@ export function buildArena() {
   piece(Vector3.create(GATE_POS.x - 3.2, 3, GATE_POS.z), Vector3.create(0.8, 6, 0.8), 'box', STONE)
   piece(Vector3.create(GATE_POS.x + 3.2, 3, GATE_POS.z), Vector3.create(0.8, 6, 0.8), 'box', STONE)
   piece(Vector3.create(GATE_POS.x, 6.2, GATE_POS.z), Vector3.create(7.4, 0.6, 0.9), 'box', STONE_DARK, GOLD, 0.15)
+
+  // warm light on the giant and the gate
+  const bossLight = engine.addEntity()
+  Transform.create(bossLight, { position: Vector3.create(CENTER.x, 26, CENTER.z - 8), rotation: Quaternion.fromEulerDegrees(70, 0, 0) })
+  LightSource.create(bossLight, { type: LightSource.Type.Spot({ innerAngle: 25, outerAngle: 45 }), color: GOLD, intensity: 60000, range: 60, shadow: true, active: true })
+  const gateLight = engine.addEntity()
+  Transform.create(gateLight, { position: Vector3.create(GATE_POS.x, 4, GATE_POS.z) })
+  LightSource.create(gateLight, { type: LightSource.Type.Point({}), color: GOLD, intensity: 3000, range: 10, active: true })
 
   const title = engine.addEntity()
   Transform.create(title, { position: Vector3.create(GATE_POS.x, 7.6, GATE_POS.z) })
@@ -114,6 +125,7 @@ export function setPylonLit(index: number, lit: boolean) {
   const c = lit ? Color4.create(0.2, 0.9, 1, 1) : Color4.create(0.1, 0.2, 0.25, 1)
   mat(p.crystal, c, CYAN, lit ? 6 : 0.2)
   mat(p.plate, c, CYAN, lit ? 4 : 0.2)
+  LightSource.getMutable(p.light).intensity = lit ? 8000 : 0
 }
 
 export function setGateLit(lit: boolean) {
