@@ -172,12 +172,13 @@ export function createMouseScaled(scale: number, withLights: boolean): Entity {
   }
 
   // ---- cable tail (front, curving forward) and USB plug
-  const cableRoot = node(root, V(0, CABLE_Y, 2.8))
+  // the cable rises from its back and curls over like a scorpion tail, the USB plug as the stinger
+  const cableRoot = node(root, V(0, 1.3, -3.0), Q(0, 180, 0))
   const segs: Entity[] = []
   for (let i = 0; i < SEG_COUNT; i++) {
     const glowSeg = i % 3 === 1
     segs.push(
-      mk('cyl', cableRoot, V(0, 0, i * SEG_LEN), V(0.56, SEG_LEN * 1.12, 0.56), C4(0.12, 0.12, 0.14, 1),
+      mk('cyl', cableRoot, V(0, 0, i * SEG_LEN), V(0.42, SEG_LEN * 1.12, 0.42), C4(0.12, 0.12, 0.14, 1),
         glowSeg ? C3(1, 0.05, 0.05) : undefined, glowSeg ? 1.5 : 0, Q(90, 0, 0), 0.3, 0.45)
     )
   }
@@ -314,25 +315,23 @@ function poseCable(s: State) {
   let px = 0, py = 0, pz = 0
   for (let i = 0; i < SEG_COUNT; i++) {
     const f = i / (SEG_COUNT - 1)
-    yaw += i >= 1 ? 5 : 0 // constant curve so it reads as a tail
     yaw += swayAmp * Math.sin(t * 2.0 - i * 0.7) * (0.35 + f * 0.5) * 0.35
     yaw += env * 38 * Math.sin(u * 16 - i * 0.9)
-    pitch = i < 1 ? 14 : Math.max(-10, 0 - env * (30 + f * 30))
+    pitch = -75 + f * 175 + env * 25 * Math.sin(u * 10 - i * 0.8)
     const q = Q(pitch, yaw, 0)
     const dir = Vector3.rotate(V(0, 0, 1), q)
-    let cy = py + dir.y * SEG_LEN * 0.5
-    if (cy < CABLE_FLOOR) cy = CABLE_FLOOR
+    const cy = py + dir.y * SEG_LEN * 0.5
     const tr = Transform.getMutable(s.segs[i])
     tr.position = V(px + dir.x * SEG_LEN * 0.5, cy, pz + dir.z * SEG_LEN * 0.5)
     tr.rotation = Quaternion.multiply(q, Q(90, 0, 0))
     px += dir.x * SEG_LEN
-    py = Math.max(CABLE_FLOOR, py + dir.y * SEG_LEN)
+    py = py + dir.y * SEG_LEN
     pz += dir.z * SEG_LEN
   }
   const ld = Vector3.rotate(V(0, 0, 1), Q(pitch, yaw, 0))
   const pt = Transform.getMutable(s.plug)
-  pt.position = V(px + ld.x * 0.45, py + 0.02, pz + ld.z * 0.45)
-  pt.rotation = Q(0, yaw, 0)
+  pt.position = V(px + ld.x * 0.45, py + ld.y * 0.45, pz + ld.z * 0.45)
+  pt.rotation = Q(pitch, yaw, 0)
 }
 
 export function mouseTick(root: Entity, dt: number): void {
@@ -342,7 +341,7 @@ export function mouseTick(root: Entity, dt: number): void {
 
   // breathing
   const br = 1 + 0.03 * Math.sin(s.t * (1.6 + s.rage * 1.4))
-  Transform.getMutable(s.body).scale = V(1 + (br - 1) * 0.6, br, 1 + (br - 1) * 0.6)
+  Transform.getMutable(s.body).scale = V(1 + (br - 1) * 0.6, 0.62 * br, 1.25 * (1 + (br - 1) * 0.6))
 
   // eyes flicker (throttled, material writes are not free)
   s.eyeTimer -= dt
