@@ -1,6 +1,6 @@
 import {
   engine, Entity, Transform, MeshRenderer, AvatarShape, inputSystem, InputAction, PointerEventType, InputModifier,
-  Material, TextShape, Billboard, BillboardMode, VirtualCamera, MainCamera, LightSource
+  Material, TextShape, Billboard, BillboardMode, VirtualCamera, MainCamera, LightSource, MeshCollider
 } from '@dcl/sdk/ecs'
 import { Vector3, Quaternion, Color4, Color3 } from '@dcl/sdk/math'
 import { getPlayer } from '@dcl/sdk/src/players'
@@ -10,7 +10,7 @@ import { play, musicOn } from './sfx'
 import { loadBoard, startRun, finishRun } from './crown'
 import { createWheel, showWheel, createPowerButton, raisePowerButton, setMood, setWinnerIcons, createTarget } from './world'
 import {
-  createMouse, createMouseScaled, placeMouse, placeMouseAt, mouseTick, pressButton, spinWheel, setRage, whipCable,
+  createMouseScaled, placeMouse, placeMouseAt, mouseTick, pressButton, spinWheel, setRage, whipCable,
   setMouseVisible, setDizzy, setMouseTint
 } from './mouse'
 import { createBug, createAd, placeEnemy, enemyTick, hitFlash, killBurst, removeEnemy } from './enemies'
@@ -114,7 +114,8 @@ function setupTag() {
 }
 
 // ================================================================ the boss
-const HOME = Vector3.create(32, 0, 50)
+const HOME = Vector3.create(32, 0, 46)
+const BOSS_SCALE = 1.7
 let mouse: Entity
 let target: Entity
 const SHOCK_SEGS = 24
@@ -181,7 +182,7 @@ let foes: Foe[] = []
 function spawnFoe(kind: Foe['kind'], at: Vector3) {
   const e = kind === 'bug' ? createBug() : kind === 'ad' ? createAd() : createMouseScaled(0.3, false)
   if (kind === 'mini') setMouseTint(e, 1, 0.5, 0.1)
-  const f: Foe = { e, kind, hp: kind === 'bug' ? 3 : kind === 'mini' ? 4 : 1, pos: at, y: kind === 'ad' ? 1.4 : 0, t: 0, mode: 'move', aim: at, cool: rand(1, 2), from: at, ring: null }
+  const f: Foe = { e, kind, hp: kind === 'bug' ? 2 : kind === 'mini' ? 3 : 1, pos: at, y: kind === 'ad' ? 1.4 : 0, t: 0, mode: 'move', aim: at, cool: kind === 'mini' ? 1.5 + foes.filter((g) => g.kind === 'mini').length * 1.4 : rand(1, 2), from: at, ring: null }
   foes.push(f)
   placeFoe(f, playerPos())
 }
@@ -224,7 +225,7 @@ function startWave(i: number) {
     banner('The Mouse sends its BUGS!', 2.4)
     if (!state.guideDone) {
       state.guide = 'Press E to STRIKE'
-      state.guideSub = 'Walk up to a Bug and press E (or click). Three hits kill one.'
+      state.guideSub = 'Walk up to a Bug and press E (or click). Two hits kill one.'
     }
   } else if (i === 1) {
     for (let k = 0; k < 3; k++) later(0.3 + k * 0.5, () => spawnFoe('mini', spawnAt(k, 3)))
@@ -358,29 +359,37 @@ function strike() {
   emote('punch')
   const p = playerPos()
   let hitSomething = false
-  for (let i = foes.length - 1; i >= 0; i--) {
-    const f = foes[i]
-    if (flat(f.pos, p) < 2.8) {
-      hitSomething = true
-      f.hp--
-      if (f.kind !== 'mini') hitFlash(f.e)
-      if (f.hp <= 0) {
-        killBurst(Vector3.create(f.pos.x, f.y + 0.6, f.pos.z))
-        play('delete')
-        dropRing(f)
-        removeEnemy(f.e)
-        foes.splice(i, 1)
-        if (state.phase === 'wave') state.left--
-        if (!state.guideDone) {
-          state.guideDone = true
-          state.guide = ''
-          banner('Got one! Careful, now they bite back', 2)
-        }
-        if (state.left <= 0 && state.phase === 'wave') waveCleared()
-      }
+  // one strike hits the nearest enemy in reach
+  let best = -1
+  let bestD = 2.8
+  for (let i = 0; i < foes.length; i++) {
+    const d = flat(foes[i].pos, p)
+    if (d < bestD) {
+      bestD = d
+      best = i
     }
   }
-  if (state.phase === 'boss' && B.mode === 'dizzy' && flat(B.pos, p) < 5.5) {
+  if (best >= 0) {
+    const f = foes[best]
+    hitSomething = true
+    f.hp--
+    if (f.kind !== 'mini') hitFlash(f.e)
+    if (f.hp <= 0) {
+      killBurst(Vector3.create(f.pos.x, f.y + 0.6, f.pos.z))
+      play('delete')
+      dropRing(f)
+      removeEnemy(f.e)
+      foes.splice(best, 1)
+      if (state.phase === 'wave') state.left--
+      if (!state.guideDone) {
+        state.guideDone = true
+        state.guide = ''
+        banner('Got one! Careful, now they bite back', 2)
+      }
+      if (state.left <= 0 && state.phase === 'wave') waveCleared()
+    }
+  }
+  if (state.phase === 'boss' && B.mode === 'dizzy' && flat(B.pos, p) < 7.5) {
     hitSomething = true
     damageBoss(5, 'You hit its EYES!')
   }
@@ -439,6 +448,7 @@ function startBossIntro() {
     cinematic(false)
     spinWheel(mouse, false)
     state.phase = 'boss'
+    Transform.getMutable(throneBlock).scale = Vector3.Zero()
     B.mode = 'stalk'
     B.next = clock + 2.5
     B.nextAds = clock + 7
@@ -489,7 +499,7 @@ export function usePower(id: PowerId) {
     return
   }
   if (state.used[id]) return
-  if (id === 'del' && flat(B.pos, playerPos()) > 8) {
+  if (id === 'del' && flat(B.pos, playerPos()) > 10) {
     banner('Get closer to the Mouse to use DELETE', 1.6)
     return
   }
@@ -559,7 +569,7 @@ function bossTick(dt: number, p: Vector3) {
         play('click')
         startShock(B.aim)
         pressButton(mouse, 'left')
-        if (flat(p, B.aim) < 3.2) hurtPlayer('The Mouse slammed you!', B.aim)
+        if (flat(p, B.aim) < 4) hurtPlayer('The Mouse slammed you!', B.aim)
         if (state.phase !== 'boss') return
         let free = false
         if (decoy && flat(Transform.get(decoy).position, B.aim) < 3.2) {
@@ -662,9 +672,13 @@ function lose() {
   showTarget(B.aim, false)
   setDizzy(mouse, false)
   play('lose')
-  popup('Recycle Bin', `${state.playerName}.exe was deleted.\nTrying again in a moment.`, 4.5)
+  popup('GAME OVER', `${state.playerName}.exe was deleted by the Mouse.
+
+Press E to try this part again.
+Press F to quit.`, 9999)
 }
 function retry() {
+  state.popupT = 0
   state.hearts = state.maxHearts
   if (retryStage === 'boss') {
     state.bossHp = 100
@@ -678,6 +692,7 @@ function retry() {
 export function quitGame() {
   if (state.phase === 'intro' || state.phase === 'shutdown') return
   resetToIntro()
+  state.popupT = 0
   popup('Game closed', 'Walk toward the Mouse to play again.', 3)
 }
 function resetToIntro() {
@@ -705,6 +720,7 @@ function resetToIntro() {
   state.claimCard = ''
   B.pos = Vector3.create(HOME.x, 0, HOME.z)
   B.mode = 'throne'
+  Transform.getMutable(throneBlock).scale = Vector3.create(6, 3, 9)
   setMouseVisible(mouse, true)
   setDizzy(mouse, false)
   setRage(mouse, 0.25)
@@ -739,8 +755,13 @@ function startGame() {
 // ================================================================ setup and loop
 let invuln = 0
 let armed = true
+let throneBlock: Entity
 export function setupGame() {
-  mouse = createMouse()
+  mouse = createMouseScaled(BOSS_SCALE, true)
+  // a solid block where the Mouse sits on its throne, so nobody walks inside it
+  throneBlock = engine.addEntity()
+  Transform.create(throneBlock, { position: Vector3.create(HOME.x, 1.5, HOME.z), scale: Vector3.create(6, 3, 9) })
+  MeshCollider.setBox(throneBlock)
   placeMouse(mouse, HOME, 180)
   setRage(mouse, 0.25)
   target = createTarget()
@@ -754,7 +775,6 @@ export function setupGame() {
     shockSegs.push(s)
   }
   setupCamera()
-  setupTag()
   loadBoard(() => setWinnerIcons(state.board))
 
   engine.addSystem((dt: number) => {
@@ -767,9 +787,6 @@ export function setupGame() {
     if (!me) me = readMe()
     if (me) state.playerName = me.name
     const p = playerPos()
-    Transform.getMutable(tag).position = Vector3.create(p.x, p.y + 2.35, p.z)
-    const tagText = `${state.playerName}.exe`
-    if (TextShape.get(tag).text !== tagText) TextShape.getMutable(tag).text = tagText
 
     if (state.bannerT > 0) state.bannerT -= dt
     if (state.popupT > 0) state.popupT -= dt
@@ -824,7 +841,7 @@ export function setupGame() {
       case 'between': {
         const next = state.wave + 1
         state.hint = state.claimT > 0 ? '' : next < WAVES.length ? 'Walk toward the Mouse again' : 'Walk toward the Mouse: time to fight it'
-        if (state.claimT <= 0 && flat(p, B.pos) < 20) {
+        if (state.claimT <= 0 && flat(p, B.pos) < 27) {
           if (next < WAVES.length) startWave(next)
           else startBossIntro()
         }
@@ -860,9 +877,8 @@ export function setupGame() {
         return
       }
       case 'lost': {
-        state.retryIn -= dt
-        state.hint = `Trying again in ${Math.ceil(Math.max(0, state.retryIn))}`
-        if (state.retryIn <= 0) retry()
+        state.hint = 'GAME OVER   ·   E: try again   ·   F: quit'
+        if (pressed(InputAction.IA_PRIMARY) || pressed(InputAction.IA_POINTER)) retry()
         return
       }
       default:

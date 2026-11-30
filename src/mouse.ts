@@ -99,7 +99,8 @@ export function createMouse(): Entity {
 
 export function createMouseScaled(scale: number, withLights: boolean): Entity {
   const root = node(undefined, V(0, 0, 0), undefined, V(scale, scale, scale))
-  const body = node(root, V(0, 0, 0))
+  // long and low like a real mouse, not a dome
+  const body = node(root, V(0, 0, 0), undefined, V(1, 0.62, 1.25))
 
   const white = C4(0.93, 0.93, 0.96, 1)
   const white2 = C4(0.88, 0.89, 0.93, 1)
