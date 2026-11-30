@@ -840,7 +840,7 @@ export function setupGame() {
       }
       case 'tutorial':
       case 'duel': {
-        state.hint = state.busy ? '' : state.phase === 'tutorial' ? '' : state.playerPow >= 1 ? 'POWER is full! Press 3' : '1 Strike  ·  2 Guard  ·  3 Power      (F to quit)'
+        state.hint = state.busy ? '' : state.phase === 'tutorial' ? '' : state.playerPow >= 1 ? 'POWER is full! Press 3' : 'Press 1 Strike  ·  2 Guard  ·  3 Power'
         if (pressed(InputAction.IA_ACTION_3)) pickMove('strike')
         if (pressed(InputAction.IA_ACTION_4)) pickMove('guard')
         if (pressed(InputAction.IA_ACTION_5)) pickMove('power')

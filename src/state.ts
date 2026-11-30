@@ -11,9 +11,9 @@ export const PROGRAMS = [
 ]
 
 export const POWER_LABEL: Record<PowerId, string> = {
-  copy: 'Ctrl+C  COPY',
-  cut: 'Ctrl+X  CUT',
-  undo: 'Ctrl+Z  UNDO'
+  copy: 'COPY',
+  cut: 'CUT',
+  undo: 'UNDO'
 }
 export const POWER_HELP: Record<PowerId, string> = {
   copy: 'drops a copy of you. The Cursor clicks the copy instead.',
