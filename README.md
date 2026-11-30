@@ -1,118 +1,78 @@
-# EFFIGY
+# MOUSE.EXE
 
-The final boss is a forty foot version of today's champion. Beat it fastest and it becomes you.
+A giant computer mouse runs this desktop and wants to delete you.
 
-A boss fight game for Decentraland, built with SDK 7. Made for GAME OVER 2026.
+A boss fight game for Decentraland. Made for GAME OVER 2026.
 
 ## Play it
 
 World: **jdollar.dcl.eth**
 
-- Open it directly: `decentraland://?realm=jdollar.dcl.eth`
-- Or type `/goto jdollar.dcl.eth` in the Decentraland chat.
+* Open it directly: https://decentraland.org/jump/?realm=jdollar.dcl.eth
+* Or type `/goto jdollar.dcl.eth` in the Decentraland chat.
 
-### Judge fast path
-
-1. Arrive at the edge of the round arena. The giant stands in the middle.
-2. Stand on the gold circle. The fight starts.
-3. Dodge the red circles. Each one shows where the giant will stomp, 1.2 seconds before it lands. Leave the circle or jump.
-4. Walk into the gold piece that each stomp knocks loose. You carry it.
-5. Walk to the lit blue pylon. It fires a beam and the giant loses a wearable.
-6. At 3 damage, a red bar sweeps the arena. Jump over it.
-7. At 6 damage, the giant grows and stomps twice. Keep going.
-8. Land 8 beams. The giant kneels and bursts into gold pieces.
-9. Read your time and rank on screen. If you are fastest today, you are the champion and the next visitor fights a giant that looks like you.
-
-## Controls
+## How to play
 
 | Key | Action |
 |---|---|
 | W A S D | Move |
 | Space | Jump |
-| Mouse | Camera |
+| E or left click | Strike |
+| 1 | COPY (after you claim it) |
+| 2 | CUT (after you claim it) |
+| 3 | DELETE (after you claim it) |
+| F | Quit the game |
 
-Walking into a gold piece picks it up. Walking near the lit pylon fires it. No clicking is needed.
+You have 5 hearts. Walk toward the Mouse to start. Nothing attacks you until you have landed your first strike, and a box on screen tells you how.
 
-## How the fight works
+## The fight
 
-You have 3 lives. Eight beams win. A hit gives you 1.6 seconds of safety.
+1. **Arrival.** The Mouse sits on its throne at the far end of the desktop. A popup asks "Delete JDollar.exe?" (with your own name). Then it sends its first wave.
+2. **Wave 1: Bugs.** Five Bugs swarm you. Each one takes 2 hits. When the wave is dead, a power cube drops. Walk into it to claim **COPY**.
+3. **Wave 2: Mini Mice.** Three small copies of the Mouse. Each takes 3 hits. They pounce on a red circle that appears under you, then sit dizzy. Step out, then strike them. Claim **CUT**.
+4. **Wave 3: Popup ads.** Four popup ads fly at you, plus three Bugs. Close them all and claim **DELETE**.
+5. **The Mouse fight.** The Mouse comes down off its throne and locks a red target on you. It pounces with a shockwave and knockback. After each pounce it is dizzy, so run in and press E to hit its eyes. Each eye hit does 5 damage. It keeps spitting popup ads at you. Your powers help:
+   * **COPY** makes a decoy of you. The Mouse pounces on it and stays dizzy longer.
+   * **CUT** cuts its cable and stuns it for 6 seconds.
+   * **DELETE** does 34 damage when you are within 10 metres.
+6. **The finale.** At 0 health the Mouse shows Not Responding and the world turns blue. A spinning loading wheel chases you. Lead it onto the giant power button. The screen goes black and the game types the winner screen with your name.
 
-| Phase | Starts at | What happens |
-|---|---|---|
-| 1 | 0 damage | The giant stomps where you stand. A red circle shows the spot 1.2 seconds early. The first stomp gives you 2.2 seconds. |
-| 2 | 3 damage | Stomps come faster. A red bar sweeps the arena and you jump it. The lit pylon moves if you take too long. |
-| 3 | 6 damage | The giant grows. It stomps twice. It taunts with the champion's emotes. The sweep gets faster. |
+Each wave clear fills your hearts again. If you run out of hearts, the screen says GAME OVER. Press E to retry the current part, or F to quit.
 
-Each beam takes one wearable off the giant. If another player fires a beam within 3 seconds of yours, the shot is a crossbeam and deals triple damage.
+## Why come back
 
-If you lose all 3 lives, the giant celebrates and you are back at the gate in 10 seconds.
+Your clear time goes on a daily board of the fastest runs. The board shows up as icons on the desktop wall, and the start screen lists today's fastest. A small server on Railway keeps the board: https://effigy-crown-production.up.railway.app
 
-## The crown
+Beat the top time.
 
-The server stores one champion per day and a board of the day's best times. The day ends at 00:00 UTC.
+## Built with
 
-How a run is checked:
+Decentraland SDK 7.35.
 
-1. When the fight starts, the scene asks the server to start a run. The server keeps its own start time.
-2. When you land the 8th beam, the scene sends the finish with your avatar data.
-3. The server takes the time itself (finish minus start). It rejects the run if it is unknown, finished already, from a different address, faster than 45 seconds, or has fewer than 8 beams.
-4. If the time beats today's champion, you become the champion. The server saves your name, body shape, wearables, colors and emotes.
+Files in `src/`:
 
-Endpoints on `https://effigy-crown-production.up.railway.app`:
+* `world.ts` the desktop arena
+* `mouse.ts` the Mouse boss model
+* `enemies.ts` the Bugs and popup ads
+* `game.ts` the game flow
+* `ui.tsx` the screen
+* `sfx.ts` the sound
+* `crown.ts` the board client
 
-| Method and path | What it does |
-|---|---|
-| GET `/health` | Check that the server is up |
-| GET `/champion` | Today's champion and the top 10 board |
-| POST `/run/start` | Start a run. Returns a run id |
-| POST `/run/finish` | Finish a run. Returns your time, rank and whether you were crowned |
+`server/` holds the small server for the daily board.
 
-## What is real
-
-| Part | Status |
-|---|---|
-| The fight (stomps, gold pieces, pylons, phases, lives) | Live. Runs in the scene on your machine. |
-| The giant | Each player fights their own copy. Players see each other in the World, but boss health is not shared. |
-| The giant's look | Uses the real avatar data of the champion. If nobody has won today, it wears your own look. |
-| Crossbeams | Shared. A beam from another player within 3 seconds gives you triple damage. |
-| The crown and the board | Shared. Stored on the server and read by every visitor. |
-| Run checks | The server times the run and rejects impossible ones. It does not watch the fight, so a determined cheater could script inputs. |
-| Player address | Sent by the scene. The server does not verify the signature yet. |
-| Weekly seasons, teams, trophies | Not built. Ideas only. See `design/gdd.md`. |
-
-## Tech
-
-- Decentraland SDK 7.35
-- `src/index.ts` starts the scene
-- `src/config.ts` numbers and the server URL
-- `src/state.ts` shared game state
-- `src/arena.ts` builds the arena, pylons and gate
-- `src/game.ts` the fight
-- `src/crown.ts` talks to the crown server
-- `src/ui.tsx` the screen UI
-- `server/server.js` the crown server (Node, no dependencies), hosted on Railway at `https://effigy-crown-production.up.railway.app`
-- `docs/PRD.md` the plan, `design/gdd.md` the game design document
-
-## Build and run locally
+## Run it locally
 
 ```
 npm install
 npm run start
 ```
 
-To deploy the scene to the World:
-
-```
-npm run deploy
-```
-
-To run the crown server locally: `node server/server.js` (port from `PORT`, data in `DATA_DIR`).
-
 ## Credits
 
-All art is built from simple shapes in code. The avatars, wearables and emotes are Decentraland's own.
+Made by JDollar for GAME OVER 2026.
 
-Made for GAME OVER 2026.
+All models are built from primitives in code. The sounds are original and generated by a script. The avatars and emotes are Decentraland's own.
 
 ## License
 
