@@ -1,100 +1,209 @@
 import ReactEcs, { ReactEcsRenderer, UiEntity, Label } from '@dcl/sdk/react-ecs'
 import { Color4 } from '@dcl/sdk/math'
-import { state, fmtTime } from './state'
-import { BEAMS_TO_WIN, LIVES } from './config'
+import { state, fmtTime, PROGRAMS, PowerId, POWER_LABEL } from './state'
+import { pickMove, usePower } from './game'
 
-const GOLD = Color4.create(1, 0.78, 0.32, 1)
-const DIM = Color4.create(1, 1, 1, 0.55)
-const INK = Color4.create(0.03, 0.02, 0.05, 0.78)
-const RED = Color4.create(1, 0.2, 0.15, 1)
+const WHITE = Color4.White()
+const DIM = Color4.create(1, 1, 1, 0.6)
+const INK = Color4.create(0.02, 0.03, 0.08, 0.82)
+const BAR_BG = Color4.create(0.1, 0.12, 0.2, 0.9)
+const BLUE = Color4.create(0.1, 0.45, 1, 1)
+const TITLE = Color4.create(0.05, 0.3, 0.85, 1)
+const GREEN = Color4.create(0.25, 0.95, 0.45, 1)
+const RED = Color4.create(1, 0.25, 0.2, 1)
+const GOLD = Color4.create(1, 0.82, 0.3, 1)
+const CYAN = Color4.create(0.35, 0.9, 1, 1)
 
-function BossBar() {
-  const left = BEAMS_TO_WIN - state.damage
-  const title = state.bossIsChampion ? `${state.bossName.toUpperCase()}` : 'YOU'
-  const sub = state.bossIsChampion
-    ? `Champion of the day${state.champion ? `  ·  ${fmtTime(state.champion.timeMs)}` : ''}`
-    : 'Nobody holds the crown today. The final boss is you.'
+function Bar(props: { value: number; color: Color4; width: number; height?: number; key?: string }) {
+  const v = Math.max(0, Math.min(1, props.value))
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 18 }, width: '100%', flexDirection: 'column', alignItems: 'center' }}>
-      <Label value={title} fontSize={30} color={GOLD} font="serif" uiTransform={{ height: 38 }} />
-      <Label value={sub} fontSize={14} color={DIM} uiTransform={{ height: 20 }} />
-      <UiEntity uiTransform={{ width: 520, height: 18, margin: { top: 6 }, flexDirection: 'row', padding: 2 }} uiBackground={{ color: INK }}>
-        {Array.from({ length: BEAMS_TO_WIN }).map((_, i) => (
-          <UiEntity
-            key={`seg${i}`}
-            uiTransform={{ width: `${100 / BEAMS_TO_WIN}%`, height: '100%', margin: { right: 2 } }}
-            uiBackground={{ color: i < left ? GOLD : Color4.create(0.2, 0.15, 0.1, 0.6) }}
-          />
-        ))}
+    <UiEntity uiTransform={{ width: props.width, height: props.height ?? 16, padding: 2 }} uiBackground={{ color: BAR_BG }}>
+      <UiEntity uiTransform={{ width: `${v * 100}%`, height: '100%' }} uiBackground={{ color: props.color }} />
+    </UiEntity>
+  )
+}
+
+function Fighter(props: { name: string; hp: number; max: number; pow: number; right?: boolean }) {
+  return (
+    <UiEntity uiTransform={{ flexDirection: 'column', alignItems: props.right ? 'flex-end' : 'flex-start', width: 340 }}>
+      <Label value={props.name} fontSize={20} color={props.right ? RED : CYAN} uiTransform={{ height: 26 }} textAlign={props.right ? 'middle-right' : 'middle-left'} />
+      <Bar value={props.hp / props.max} color={props.right ? RED : GREEN} width={340} height={20} />
+      <UiEntity uiTransform={{ flexDirection: 'row', alignItems: 'center', margin: { top: 4 } }}>
+        <Label value={props.pow >= 1 ? 'POWER READY' : 'power'} fontSize={12} color={props.pow >= 1 ? GOLD : DIM} uiTransform={{ width: 100, height: 14 }} textAlign="middle-left" />
+        <Bar value={props.pow} color={GOLD} width={180} height={10} />
       </UiEntity>
     </UiEntity>
   )
 }
 
-function Lives() {
+function MoveButton(props: { k: string; label: string; on: boolean; hot?: boolean; onClick: () => void }) {
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 24, left: 24 }, flexDirection: 'column' }}>
-      <Label value="LIVES" fontSize={12} color={DIM} uiTransform={{ height: 16 }} textAlign="top-left" />
-      <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: 4 } }}>
-        {Array.from({ length: LIVES }).map((_, i) => (
-          <UiEntity
-            key={`life${i}`}
-            uiTransform={{ width: 22, height: 22, margin: { right: 6 } }}
-            uiBackground={{ color: i < state.lives ? RED : Color4.create(0.3, 0.3, 0.3, 0.5) }}
-          />
-        ))}
+    <UiEntity
+      uiTransform={{ width: 170, height: 64, margin: { left: 8, right: 8 }, flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
+      uiBackground={{ color: props.on ? (props.hot ? Color4.create(0.8, 0.55, 0.05, 0.95) : Color4.create(0.08, 0.3, 0.75, 0.95)) : Color4.create(0.15, 0.15, 0.2, 0.7) }}
+      onMouseDown={props.onClick}
+    >
+      <Label value={props.k} fontSize={13} color={DIM} uiTransform={{ height: 16 }} />
+      <Label value={props.label} fontSize={22} color={props.on ? WHITE : DIM} uiTransform={{ height: 28 }} />
+    </UiEntity>
+  )
+}
+
+function Duel() {
+  if (state.phase !== 'duel') return null
+  const p = PROGRAMS[state.program]
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%' }}>
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 70 }, width: '100%', flexDirection: 'row', justifyContent: 'center' }}>
+        <Fighter name={`${state.playerName}.exe`} hp={state.playerHp} max={100} pow={state.playerPow} />
+        <UiEntity uiTransform={{ width: 120, flexDirection: 'column', alignItems: 'center' }}>
+          <Label value={`PROGRAM ${state.program + 1} / 3`} fontSize={12} color={DIM} uiTransform={{ height: 18 }} />
+          <Label value="VS" fontSize={30} color={WHITE} uiTransform={{ height: 36 }} />
+        </UiEntity>
+        <Fighter name={p.name} hp={state.enemyHp} max={state.enemyMax} pow={state.enemyPow} right />
+      </UiEntity>
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: 40 }, width: '100%', flexDirection: 'column', alignItems: 'center' }}>
+        <Label value={state.log} fontSize={16} color={WHITE} uiTransform={{ height: 24, margin: { bottom: 6 } }} />
+        <Bar value={state.roundLeft / state.roundMax} color={CYAN} width={560} height={6} />
+        <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: 10 } }}>
+          <MoveButton k="1" label="STRIKE" on={state.picked === '' || state.picked === 'strike'} onClick={() => pickMove('strike')} />
+          <MoveButton k="2" label="GUARD" on={state.picked === '' || state.picked === 'guard'} onClick={() => pickMove('guard')} />
+          <MoveButton k="3" label="POWER" on={state.playerPow >= 1} hot={state.playerPow >= 1} onClick={() => pickMove('power')} />
+        </UiEntity>
       </UiEntity>
     </UiEntity>
   )
 }
 
-function Clock() {
+function PowerSlot(props: { id: PowerId; k: string }) {
+  const owned = state.owned[props.id]
+  const used = state.used[props.id]
+  const on = owned && !used
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 24, right: 24 }, flexDirection: 'column', alignItems: 'flex-end' }}>
-      <Label value="TIME" fontSize={12} color={DIM} uiTransform={{ height: 16 }} />
-      <Label value={fmtTime(state.elapsed)} fontSize={26} color={Color4.White()} uiTransform={{ height: 32 }} />
+    <UiEntity
+      uiTransform={{ width: 170, height: 56, margin: { left: 6, right: 6 }, flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
+      uiBackground={{ color: on ? Color4.create(0.05, 0.45, 0.6, 0.95) : Color4.create(0.15, 0.15, 0.2, 0.6) }}
+      onMouseDown={() => usePower(props.id)}
+    >
+      <Label value={`${props.k}  ${POWER_LABEL[props.id]}`} fontSize={16} color={on ? WHITE : DIM} uiTransform={{ height: 22 }} />
+      <Label value={!owned ? 'not won' : used ? 'used' : 'ready'} fontSize={12} color={on ? GOLD : DIM} uiTransform={{ height: 16 }} />
     </UiEntity>
   )
 }
 
-function Hint() {
+function Boss() {
+  const show = state.phase === 'boss' || state.phase === 'frozen' || state.phase === 'bossIntro' || state.phase === 'lost'
+  if (!show) return null
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: 120 }, width: '100%', justifyContent: 'center' }}>
-      <UiEntity uiTransform={{ padding: { left: 22, right: 22, top: 10, bottom: 10 } }} uiBackground={{ color: INK }}>
-        <Label value={state.hint} fontSize={20} color={Color4.White()} />
+    <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%' }}>
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 60 }, width: '100%', flexDirection: 'column', alignItems: 'center' }}>
+        <Label value={state.phase === 'frozen' ? 'Cursor.exe (Not Responding)' : 'CURSOR.EXE'} fontSize={26} color={WHITE} uiTransform={{ height: 34 }} />
+        <UiEntity uiTransform={{ width: 600, flexDirection: 'column', padding: 8 }} uiBackground={{ color: INK }}>
+          <Label value={`Uninstalling Cursor...  ${state.progress}%`} fontSize={15} color={WHITE} uiTransform={{ height: 20 }} textAlign="middle-left" />
+          <Bar value={state.progress / 100} color={GREEN} width={584} height={18} />
+        </UiEntity>
+      </UiEntity>
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 24, left: 24 }, flexDirection: 'column' }}>
+        <Label value="LIVES" fontSize={12} color={DIM} uiTransform={{ height: 16 }} textAlign="middle-left" />
+        <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: 4 } }}>
+          {[0, 1, 2].map((i) => (
+            <UiEntity key={`l${i}`} uiTransform={{ width: 24, height: 24, margin: { right: 6 } }} uiBackground={{ color: i < state.lives ? CYAN : Color4.create(0.3, 0.3, 0.35, 0.6) }} />
+          ))}
+        </UiEntity>
+      </UiEntity>
+      <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: 40 }, width: '100%', flexDirection: 'row', justifyContent: 'center' }}>
+        <PowerSlot id="copy" k="1" />
+        <PowerSlot id="cut" k="2" />
+        <PowerSlot id="undo" k="3" />
+      </UiEntity>
+    </UiEntity>
+  )
+}
+
+function Popup() {
+  if (state.popupT <= 0 || state.phase === 'shutdown') return null
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: '26%' }, width: '100%', alignItems: 'center', justifyContent: 'center' }}>
+      <UiEntity uiTransform={{ width: 460, flexDirection: 'column' }} uiBackground={{ color: Color4.create(0.93, 0.94, 0.97, 0.97) }}>
+        <UiEntity uiTransform={{ height: 30, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: { left: 10, right: 4 } }} uiBackground={{ color: TITLE }}>
+          <Label value={state.popupTitle} fontSize={15} color={WHITE} textAlign="middle-left" />
+          <UiEntity uiTransform={{ width: 24, height: 22, alignItems: 'center', justifyContent: 'center' }} uiBackground={{ color: Color4.create(0.85, 0.2, 0.2, 1) }}>
+            <Label value="X" fontSize={13} color={WHITE} />
+          </UiEntity>
+        </UiEntity>
+        <UiEntity uiTransform={{ padding: 16 }}>
+          <Label value={state.popupBody} fontSize={17} color={Color4.create(0.08, 0.1, 0.16, 1)} textAlign="middle-left" />
+        </UiEntity>
       </UiEntity>
     </UiEntity>
   )
 }
 
 function Banner() {
-  if (state.bannerT <= 0 || !state.banner) return null
+  if (state.bannerT <= 0 || !state.banner || state.phase === 'shutdown') return null
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: '38%' }, width: '100%', justifyContent: 'center' }}>
-      <Label value={state.banner} fontSize={44} color={GOLD} font="serif" />
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: '46%' }, width: '100%', justifyContent: 'center' }}>
+      <Label value={state.banner} fontSize={40} color={GOLD} />
+    </UiEntity>
+  )
+}
+
+function Hint() {
+  if (!state.hint || state.phase === 'shutdown') return null
+  const bottom = state.phase === 'duel' || state.phase === 'boss' || state.phase === 'frozen' || state.phase === 'lost' ? 150 : 90
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom }, width: '100%', justifyContent: 'center' }}>
+      <UiEntity uiTransform={{ padding: { left: 20, right: 20, top: 8, bottom: 8 } }} uiBackground={{ color: INK }}>
+        <Label value={state.hint} fontSize={19} color={WHITE} />
+      </UiEntity>
+    </UiEntity>
+  )
+}
+
+function Clock() {
+  if (state.phase === 'intro') return null
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 24, right: 24 }, flexDirection: 'column', alignItems: 'flex-end' }}>
+      <Label value="TIME" fontSize={12} color={DIM} uiTransform={{ height: 16 }} />
+      <Label value={fmtTime(state.elapsed)} fontSize={24} color={WHITE} uiTransform={{ height: 30 }} />
+    </UiEntity>
+  )
+}
+
+function Tint() {
+  if (state.tint === 'blue') return <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%' }} uiBackground={{ color: Color4.create(0.05, 0.25, 0.85, 0.22) }} />
+  if (state.tint !== 'black') return null
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }} uiBackground={{ color: Color4.create(0, 0, 0, 0.94) }}>
+      <Label value={state.typed} fontSize={30} color={Color4.create(0.85, 0.9, 1, 1)} font="monospace" />
+      {state.typed.includes('Winner') ? (
+        <UiEntity uiTransform={{ flexDirection: 'column', alignItems: 'center', margin: { top: 30 } }}>
+          <Label value={`Time ${fmtTime(state.elapsed)}`} fontSize={22} color={GOLD} uiTransform={{ height: 30 }} />
+          <Label value={state.result} fontSize={16} color={DIM} uiTransform={{ height: 24 }} />
+        </UiEntity>
+      ) : null}
     </UiEntity>
   )
 }
 
 function Flash() {
   if (state.flash <= 0) return null
-  return <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%' }} uiBackground={{ color: Color4.create(1, 0, 0, Math.min(0.35, state.flash)) }} />
+  return <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%' }} uiBackground={{ color: Color4.create(1, 0, 0, Math.min(0.3, state.flash)) }} />
 }
 
 function Board() {
-  const rows = state.board
+  if (state.phase !== 'intro') return null
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 120, left: 24 }, width: 300, flexDirection: 'column', padding: 14 }} uiBackground={{ color: INK }}>
-      <Label value="TODAY'S CROWN" fontSize={14} color={GOLD} uiTransform={{ height: 20 }} textAlign="top-left" />
-      <Label value="Fastest clear becomes the giant for everyone" fontSize={11} color={DIM} uiTransform={{ height: 18 }} textAlign="top-left" />
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 24, left: 24 }, width: 300, flexDirection: 'column', padding: 12 }} uiBackground={{ color: INK }}>
+      <Label value="TODAY'S FASTEST" fontSize={14} color={GOLD} uiTransform={{ height: 20 }} textAlign="middle-left" />
       {!state.serverOk ? (
-        <Label value="Crown is offline right now" fontSize={13} color={DIM} uiTransform={{ height: 22 }} textAlign="top-left" />
-      ) : rows.length === 0 ? (
-        <Label value="Empty. Win and the crown is yours." fontSize={13} color={Color4.White()} uiTransform={{ height: 22 }} textAlign="top-left" />
+        <Label value="Scoreboard offline" fontSize={13} color={DIM} uiTransform={{ height: 20 }} textAlign="middle-left" />
+      ) : state.board.length === 0 ? (
+        <Label value="Nobody yet. Be the first icon." fontSize={13} color={WHITE} uiTransform={{ height: 20 }} textAlign="middle-left" />
       ) : (
-        rows.map((r, i) => (
-          <UiEntity key={`row${i}`} uiTransform={{ flexDirection: 'row', justifyContent: 'space-between', height: 22 }}>
-            <Label value={`${i + 1}. ${r.name}`} fontSize={13} color={i === 0 ? GOLD : Color4.White()} textAlign="middle-left" />
+        state.board.map((r, i) => (
+          <UiEntity key={`b${i}`} uiTransform={{ flexDirection: 'row', justifyContent: 'space-between', height: 20 }}>
+            <Label value={`${i + 1}. ${r.name}`} fontSize={13} color={i === 0 ? GOLD : WHITE} textAlign="middle-left" />
             <Label value={fmtTime(r.timeMs)} fontSize={13} color={DIM} textAlign="middle-right" />
           </UiEntity>
         ))
@@ -103,28 +212,18 @@ function Board() {
   )
 }
 
-function Result() {
-  if (state.phase !== 'won') return null
-  return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: '52%' }, width: '100%', alignItems: 'center', flexDirection: 'column' }}>
-      <Label value={`Cleared in ${fmtTime(state.elapsed)}${state.crossbeams ? `  ·  ${state.crossbeams} crossbeam` : ''}`} fontSize={24} color={Color4.White()} uiTransform={{ height: 34 }} />
-      <Label value={state.result} fontSize={16} color={GOLD} uiTransform={{ height: 26 }} />
-    </UiEntity>
-  )
-}
-
 function Root() {
-  const fighting = state.phase === 'fight' || state.phase === 'won' || state.phase === 'lost'
   return (
     <UiEntity uiTransform={{ width: '100%', height: '100%', positionType: 'absolute' }}>
       <Flash />
-      <BossBar />
-      {fighting ? <Lives /> : null}
-      {fighting ? <Clock /> : null}
-      {state.phase === 'intro' ? <Board /> : null}
+      <Duel />
+      <Boss />
+      <Board />
+      <Clock />
       <Banner />
-      <Result />
       <Hint />
+      <Popup />
+      <Tint />
     </UiEntity>
   )
 }

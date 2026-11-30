@@ -1,11 +1,11 @@
-import { buildArena } from './arena'
+import { buildDesktop } from './world'
 import { setupGame } from './game'
 import { setupUi } from './ui'
 import { setupSfx } from './sfx'
 
 export function main() {
-  buildArena()
+  buildDesktop()
+  setupSfx()
   setupGame()
   setupUi()
-  setupSfx()
 }

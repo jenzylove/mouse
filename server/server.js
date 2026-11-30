@@ -5,7 +5,7 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const MIN_CLEAR_MS = () => Number(process.env.MIN_CLEAR_MS || 45000)
-const MIN_BEAMS = 8
+const MIN_BEAMS = Number(process.env.MIN_HITS || 5) // uninstall hits needed to clear
 const dataDir = () => process.env.DATA_DIR || './data'
 const dataFile = () => path.join(dataDir(), 'crown.json')
 

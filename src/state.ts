@@ -1,43 +1,63 @@
-import { Color3 } from '@dcl/sdk/math'
-
-export type Phase = 'intro' | 'fight' | 'won' | 'lost'
-
-export type Look = {
-  name: string
-  address: string
-  bodyShape: string
-  wearables: string[]
-  emotes: string[]
-  skinColor?: Color3
-  hairColor?: Color3
-  eyeColor?: Color3
-}
+export type Phase = 'intro' | 'duel' | 'grab' | 'bossIntro' | 'boss' | 'frozen' | 'shutdown' | 'lost'
+export type Move = 'strike' | 'guard' | 'power'
+export type PowerId = 'copy' | 'cut' | 'undo'
 
 export type BoardRow = { name: string; address: string; timeMs: number }
 
+export const PROGRAMS = [
+  { name: 'Virus.exe', hp: 60, power: 'copy' as PowerId, aggro: 0.6, color: { r: 0.2, g: 1, b: 0.3 } },
+  { name: 'Popup.exe', hp: 80, power: 'cut' as PowerId, aggro: 0.72, color: { r: 1, g: 0.85, b: 0.1 } },
+  { name: 'Firewall.exe', hp: 100, power: 'undo' as PowerId, aggro: 0.5, color: { r: 1, g: 0.3, b: 0.1 } }
+]
+
+export const POWER_LABEL: Record<PowerId, string> = {
+  copy: 'Ctrl+C  COPY',
+  cut: 'Ctrl+X  CUT',
+  undo: 'Ctrl+Z  UNDO'
+}
+export const POWER_HELP: Record<PowerId, string> = {
+  copy: 'drops a copy of you. The Cursor clicks the copy instead.',
+  cut: 'dashes you forward, out of any trap.',
+  undo: 'gives back one lost life.'
+}
+
 export const state = {
   phase: 'intro' as Phase,
-  lives: 3,
-  damage: 0,
-  fightStart: 0,
+  playerName: 'You',
+  t0: 0,
   elapsed: 0,
-  carrying: false,
-  shardsOnFloor: 0,
-  hint: 'Step on the glowing gate to start the fight',
-  flash: 0, // seconds of red hit flash left
-  banner: '', // big centered line (phase changes, win, loss)
+  // duel
+  program: 0,
+  playerHp: 100,
+  enemyHp: 60,
+  enemyMax: 60,
+  playerPow: 0,
+  enemyPow: 0,
+  roundLeft: 0,
+  roundMax: 2.6,
+  picked: '' as '' | Move,
+  log: '',
+  // powers
+  owned: { copy: false, cut: false, undo: false } as Record<PowerId, boolean>,
+  used: { copy: false, cut: false, undo: false } as Record<PowerId, boolean>,
+  grabLeft: 0,
+  // boss
+  progress: 0,
+  lives: 3,
+  // screen
+  hint: '',
+  banner: '',
   bannerT: 0,
-  bossPhase: 1,
-  // who the giant is
-  bossIsChampion: false,
-  bossName: 'You',
-  champion: null as (Look & { timeMs: number }) | null,
+  popupTitle: '',
+  popupBody: '',
+  popupT: 0,
+  flash: 0,
+  tint: '' as '' | 'blue' | 'black',
+  typed: '',
+  result: '',
   board: [] as BoardRow[],
   serverOk: false,
-  // result
-  result: '' as string,
-  runId: '' as string,
-  crossbeams: 0,
+  runId: '',
   retryIn: 0
 }
 

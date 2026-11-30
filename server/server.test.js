@@ -19,7 +19,7 @@ test('too fast rejected', () => {
   assert.equal(run('0xaaa', 'a', 1000).ok, false)
 })
 test('few beams rejected', () => {
-  assert.equal(run('0xaaa', 'a', 50000, 3).ok, false)
+  assert.equal(run('0xaaa', 'a', 50000, 2).ok, false)
 })
 test('valid run crowns, slower does not', () => {
   const a = run('0xaaa', 'a', 60000)

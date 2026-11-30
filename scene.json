@@ -2,27 +2,71 @@
   "ecs7": true,
   "runtimeVersion": "7",
   "display": {
-    "title": "EFFIGY",
-    "description": "The final boss is a forty foot version of the reigning champion. Beat it fastest and it becomes you.",
+    "title": "CURSOR",
+    "description": "The final boss is a giant mouse cursor, and you are the file it wants to delete.",
     "navmapThumbnail": "images/thumbnail.png"
   },
   "owner": "",
-  "contact": { "name": "JDollar", "email": "" },
+  "contact": {
+    "name": "JDollar",
+    "email": ""
+  },
   "main": "bin/index.js",
-  "tags": ["game", "boss", "gameover2026"],
+  "tags": [
+    "game",
+    "boss",
+    "gameover2026"
+  ],
   "scene": {
-    "parcels": ["0,0", "0,1", "0,2", "0,3", "1,0", "1,1", "1,2", "1,3", "2,0", "2,1", "2,2", "2,3", "3,0", "3,1", "3,2", "3,3"],
+    "parcels": [
+      "0,0",
+      "0,1",
+      "0,2",
+      "0,3",
+      "1,0",
+      "1,1",
+      "1,2",
+      "1,3",
+      "2,0",
+      "2,1",
+      "2,2",
+      "2,3",
+      "3,0",
+      "3,1",
+      "3,2",
+      "3,3"
+    ],
     "base": "0,0"
   },
   "spawnPoints": [
     {
-      "name": "gate",
+      "name": "start",
       "default": true,
-      "position": { "x": [30, 34], "y": [0, 0], "z": [1, 3] },
-      "cameraTarget": { "x": 32, "y": 6, "z": 32 }
+      "position": {
+        "x": [
+          30,
+          34
+        ],
+        "y": [
+          0,
+          0
+        ],
+        "z": [
+          3,
+          5
+        ]
+      },
+      "cameraTarget": {
+        "x": 32,
+        "y": 6,
+        "z": 34
+      }
     }
   ],
-  "requiredPermissions": ["ALLOW_TO_TRIGGER_AVATAR_EMOTE"],
+  "requiredPermissions": [
+    "ALLOW_TO_TRIGGER_AVATAR_EMOTE",
+    "ALLOW_TO_MOVE_PLAYER_INSIDE_SCENE"
+  ],
   "featureToggles": {},
   "worldConfiguration": {
     "name": "jdollar.dcl.eth"
