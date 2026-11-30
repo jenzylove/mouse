@@ -1,5 +1,7 @@
 # MOUSE.EXE
 
+![MOUSE.EXE](images/cover.jpg)
+
 A giant computer mouse runs this desktop and wants to delete you.
 
 A boss fight game for Decentraland. Made for GAME OVER 2026.
@@ -10,6 +12,13 @@ World: **jdollar.dcl.eth**
 
 * Open it directly: https://decentraland.org/jump/?realm=jdollar.dcl.eth
 * Or type `/goto jdollar.dcl.eth` in the Decentraland chat.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![The Mouse starts deleting you](images/screens/s27.jpg) | ![Bugs drop from the sky](images/screens/s45.jpg) |
+| ![You vs the Mouse](images/screens/s93.jpg) | ![Lure it onto UNINSTALL](images/screens/s108.jpg) |
 
 ## How to play
 
