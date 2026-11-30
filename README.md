@@ -24,7 +24,7 @@ Beat the creatures it drops from the sky, claim their powers, then trick it into
 |---|---|
 | Play it | [Open in Decentraland](https://decentraland.org/jump/?realm=jdollar.dcl.eth) or type `/goto jdollar.dcl.eth` in chat |
 | itch page | [jdollar7.itch.io/mouse-exe](https://jdollar7.itch.io/mouse-exe) |
-| Demo video | Coming soon |
+| Demo video | [Watch on YouTube (1:43)](https://youtu.be/A07uf_I0GY0) |
 | How to play | [Controls](#how-to-play) and [the fight](#the-fight) |
 | Daily board | [Fastest clears today](https://effigy-crown-production.up.railway.app/champion) |
 | Source map | [Built with](#built-with) |
