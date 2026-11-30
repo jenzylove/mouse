@@ -29,10 +29,12 @@ function Hearts() {
   if (!playing()) return null
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 100 }, width: '100%', flexDirection: 'column', alignItems: 'center' }}>
-      <Label value={`${state.playerName}.exe`} fontSize={14} color={CYAN} uiTransform={{ height: 18 }} />
+      <Label value={`${state.playerName}.exe   HEARTS ${state.hearts}/${state.maxHearts}`} fontSize={17} color={state.hearts <= 2 ? RED : CYAN} uiTransform={{ height: 22 }} />
       <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: 4 } }}>
         {Array.from({ length: state.maxHearts }).map((_, i) => (
-          <UiEntity key={`h${i}`} uiTransform={{ width: 22, height: 22, margin: { right: 5 } }} uiBackground={{ color: i < state.hearts ? RED : Color4.create(0.3, 0.3, 0.35, 0.6) }} />
+          <UiEntity key={`h${i}`} uiTransform={{ width: 30, height: 30, margin: { right: 6 }, alignItems: 'center', justifyContent: 'center' }} uiBackground={{ color: i < state.hearts ? RED : Color4.create(0.3, 0.3, 0.35, 0.6) }}>
+            <Label value="♥" fontSize={18} color={WHITE} />
+          </UiEntity>
         ))}
       </UiEntity>
     </UiEntity>
@@ -46,7 +48,7 @@ function BossBar() {
   const sub = fighting
     ? state.dizzy
       ? 'DIZZY! Hit its eyes with E'
-      : `Lure it onto UNINSTALL  ·  ${state.uninstalls} of 4`
+      : `UNINSTALL ${state.uninstalls}/4  ·  stand on the red button, run when the circle shows`
     : state.phase === 'wave'
       ? `${WAVES[state.wave].name}  ·  ${state.left} left`
       : 'Guarded by its creatures'
@@ -67,7 +69,7 @@ function Slot(props: { id: PowerId }) {
   return (
     <UiEntity
       uiTransform={{ width: 190, height: 60, margin: { left: 6, right: 6 }, flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
-      uiBackground={{ color: ready ? Color4.create(0.05, 0.45, 0.6, 0.95) : owned && !used ? Color4.create(0.05, 0.3, 0.4, 0.85) : Color4.create(0.15, 0.15, 0.2, 0.6) }}
+      uiBackground={{ color: ready && state.dizzy ? Color4.create(0.85, 0.6, 0.1, 1) : ready ? Color4.create(0.05, 0.45, 0.6, 0.95) : owned && !used ? Color4.create(0.05, 0.3, 0.4, 0.85) : Color4.create(0.15, 0.15, 0.2, 0.6) }}
       onMouseDown={() => usePower(props.id)}
     >
       <Label value={`${p.key}  ${p.name}`} fontSize={18} color={owned && !used ? WHITE : DIM} uiTransform={{ height: 24 }} />

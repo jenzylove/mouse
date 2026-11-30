@@ -184,13 +184,22 @@ type Foe = {
   cool: number
   from: Vector3
   ring: Entity | null
+  mark: Entity | null
 }
 let foes: Foe[] = []
 
 function spawnFoe(kind: Foe['kind'], at: Vector3) {
   const e = kind === 'bug' ? createBug() : kind === 'ad' ? createAd() : createMouseScaled(0.5, false)
   if (kind === 'mini') setMouseTint(e, 1, 0.5, 0.1)
-  const f: Foe = { e, kind, hp: kind === 'bug' ? 2 : kind === 'mini' ? 3 : 1, pos: at, y: 16, t: 0, mode: 'drop', aim: at, cool: kind === 'mini' ? 1.5 + foes.filter((g) => g.kind === 'mini').length * 1.4 : rand(1, 2), from: at, ring: null }
+  const f: Foe = { e, kind, hp: kind === 'bug' ? 2 : kind === 'mini' ? 3 : 1, pos: at, y: 16, t: 0, mode: 'drop', aim: at, cool: kind === 'mini' ? 1.5 + foes.filter((g) => g.kind === 'mini').length * 1.4 : rand(1, 2), from: at, ring: null, mark: null }
+  if (kind !== 'mini') {
+    const m = engine.addEntity()
+    Transform.create(m, { position: Vector3.create(at.x, 20, at.z), scale: Vector3.create(0.18, 5, 0.18) })
+    MeshRenderer.setCylinder(m, 1, 1)
+    const c = kind === 'bug' ? Color3.create(1, 0.15, 0.1) : Color3.create(1, 0.8, 0.1)
+    Material.setPbrMaterial(m, { albedoColor: Color4.create(c.r, c.g, c.b, 0.55), emissiveColor: c, emissiveIntensity: 4 })
+    f.mark = m
+  }
   foes.push(f)
   placeFoe(f, playerPos())
 }
@@ -198,6 +207,11 @@ function placeFoe(f: Foe, look: Vector3) {
   const yaw = yawTo(f.pos, look)
   if (f.kind === 'mini') placeMouseAt(f.e, Vector3.create(f.pos.x, f.y, f.pos.z), yaw)
   else placeEnemy(f.e, Vector3.create(f.pos.x, f.y, f.pos.z), yaw)
+  if (f.mark) Transform.getMutable(f.mark).position = Vector3.create(f.pos.x, f.y + 4.2, f.pos.z)
+}
+function dropMark(f: Foe) {
+  if (f.mark) engine.removeEntity(f.mark)
+  f.mark = null
 }
 function dropRing(f: Foe) {
   if (f.ring) engine.removeEntity(f.ring)
@@ -206,6 +220,7 @@ function dropRing(f: Foe) {
 function clearFoes() {
   for (const f of foes) {
     dropRing(f)
+    dropMark(f)
     removeEnemy(f.e)
   }
   foes = []
@@ -272,7 +287,7 @@ function hurtPlayer(reason: string, from?: Vector3) {
   state.flash = 0.5
   play('hurt')
   emote('getHit')
-  banner(reason, 1.4)
+  banner(state.hearts > 0 ? `${reason}  (${state.hearts} ${state.hearts === 1 ? 'heart' : 'hearts'} left)` : reason, 1.8)
   if (from) {
     const p = playerPos()
     const d = Math.max(0.1, flat(p, from))
@@ -422,6 +437,7 @@ function strike() {
       killBurst(Vector3.create(f.pos.x, f.y + 0.6, f.pos.z))
       play('delete')
       dropRing(f)
+      dropMark(f)
       removeEnemy(f.e)
       foes.splice(best, 1)
       if (state.phase === 'wave') state.left--
@@ -531,7 +547,10 @@ function startBossIntro() {
   })
 }
 
+let powerTipShown = false
 function startBossFight() {
+  powerTipShown = false
+  state.guide = ''
   state.phase = 'boss'
   Transform.getMutable(throneBlock).scale = Vector3.Zero()
   B.mode = 'stalk'
@@ -669,7 +688,8 @@ function bossTick(dt: number, p: Vector3) {
         B.pos = clampArena(Vector3.create(B.pos.x + (prey.x - B.pos.x) * k, 0, B.pos.z + (prey.z - B.pos.z) * k))
       }
       B.yaw = yawTo(B.pos, prey)
-      if (clock >= B.next) {
+      const onBtn = flat(prey, uninstallPos) < 2.6
+      if (clock >= B.next && (onBtn || decoy || clock >= B.next + 5)) {
         B.mode = 'lock'
         B.t = 0
         B.aim = Vector3.create(prey.x, 0, prey.z)
@@ -713,7 +733,7 @@ function bossTick(dt: number, p: Vector3) {
           damageBoss(25, `IT CLICKED UNINSTALL! (${state.uninstalls} of 4)`)
           if (state.phase !== 'boss') return
           free = true
-          if (state.bossHp > 0) later(3.6, () => {
+          if (state.bossHp > 0) later(1.4, () => {
             if (state.phase === 'boss') placeUninstall()
           })
         }
@@ -731,7 +751,21 @@ function bossTick(dt: number, p: Vector3) {
     }
     case 'dizzy': {
       B.t += dt
-      state.hint = 'It is DIZZY! Run in and press E to hit its eyes'
+      const near = flat(B.pos, p) < 10
+      const canDel = state.owned.del && !state.used.del
+      const canCut = state.owned.cut && !state.used.cut
+      if (canDel && near) state.hint = 'Press 2 now: DELETE it! One big hit'
+      else if (canDel) state.hint = 'Run close, then press 2 for DELETE (a big hit)'
+      else if (canCut) state.hint = 'Press 1 now: CUT its cable, it stays stunned for 6 seconds'
+      else state.hint = 'It is DIZZY! Run in close and press E to hit its eyes'
+      if (!powerTipShown && (canDel || canCut)) {
+        powerTipShown = true
+        state.guide = canDel ? 'Press 2: DELETE' : 'Press 1: CUT'
+        state.guideSub = 'Use the powers you claimed while it is dizzy. 1 CUT keeps it stunned. 2 DELETE is a big hit up close.'
+        later(3.5, () => {
+          state.guide = ''
+        })
+      }
       if (B.t >= B.dizzyFor) {
         setDizzy(mouse, false)
         B.mode = 'stalk'
