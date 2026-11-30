@@ -1,0 +1,7 @@
+node_modules/
+bin/
+main.crdt
+.env*
+server/data/
+server/node_modules/
+*.log

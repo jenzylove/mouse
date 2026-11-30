@@ -1,0 +1,1 @@
+{"extends":"./node_modules/@dcl/sdk/types/tsconfig.ecs7.json","compilerOptions":{"outDir":"bin","rootDir":"src"},"include":["src/**/*"]}
