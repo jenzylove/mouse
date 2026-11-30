@@ -2,8 +2,8 @@
   "ecs7": true,
   "runtimeVersion": "7",
   "display": {
-    "title": "CURSOR",
-    "description": "The final boss is a giant mouse cursor, and you are the file it wants to delete.",
+    "title": "MOUSE.EXE",
+    "description": "A giant computer mouse runs this desktop and wants to delete you. Beat its programs, steal their powers, make it uninstall itself.",
     "navmapThumbnail": "images/thumbnail.png"
   },
   "owner": "",
@@ -69,6 +69,9 @@
   ],
   "featureToggles": {},
   "worldConfiguration": {
-    "name": "jdollar.dcl.eth"
+    "name": "jdollar.dcl.eth",
+    "skyboxConfig": {
+      "fixedTime": 79200
+    }
   }
 }

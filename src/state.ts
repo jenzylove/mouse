@@ -1,11 +1,11 @@
-export type Phase = 'intro' | 'duel' | 'grab' | 'bossIntro' | 'boss' | 'frozen' | 'shutdown' | 'lost'
+export type Phase = 'intro' | 'tutorial' | 'duel' | 'grab' | 'bossIntro' | 'boss' | 'frozen' | 'shutdown' | 'lost'
 export type Move = 'strike' | 'guard' | 'power'
 export type PowerId = 'copy' | 'cut' | 'undo'
 
 export type BoardRow = { name: string; address: string; timeMs: number }
 
 export const PROGRAMS = [
-  { name: 'Virus.exe', hp: 60, power: 'copy' as PowerId, aggro: 0.6, color: { r: 0.2, g: 1, b: 0.3 } },
+  { name: 'Virus.exe', hp: 64, power: 'copy' as PowerId, aggro: 0.6, color: { r: 0.2, g: 1, b: 0.3 } },
   { name: 'Popup.exe', hp: 80, power: 'cut' as PowerId, aggro: 0.72, color: { r: 1, g: 0.85, b: 0.1 } },
   { name: 'Firewall.exe', hp: 100, power: 'undo' as PowerId, aggro: 0.5, color: { r: 1, g: 0.3, b: 0.1 } }
 ]
@@ -36,6 +36,10 @@ export const state = {
   roundLeft: 0,
   roundMax: 2.6,
   picked: '' as '' | Move,
+  busy: false,
+  tutStep: 0,
+  guide: '',
+  guideSub: '',
   log: '',
   // powers
   owned: { copy: false, cut: false, undo: false } as Record<PowerId, boolean>,

@@ -223,7 +223,7 @@ function buildTaskbar() {
   }
   // clock
   text('23:59', Vector3.create(53, 1.6, 8.7), 1.4, C4(0.8, 1, 1, 1), { rot: Quaternion.fromEulerDegrees(60, 0, 0) })
-  text('CURSOR.exe', Vector3.create(25.5, 1.55, 8.7), 0.8, C4(0.7, 0.9, 1, 1), { rot: Quaternion.fromEulerDegrees(60, 0, 0) })
+  text('Mouse.exe', Vector3.create(25.5, 1.55, 8.7), 0.8, C4(0.7, 0.9, 1, 1), { rot: Quaternion.fromEulerDegrees(60, 0, 0) })
 }
 
 function buildBin() {
@@ -334,7 +334,7 @@ export function buildDesktop(): void {
   light(Vector3.create(CENTER.x, 6, CENTER.z), C3(0.4, 0.8, 1), 3000, 20)
 
   // title
-  text('CURSOR', Vector3.create(32, 7, 9), 9, C4(0.85, 1, 1, 1), { billboard: true })
+  text('MOUSE.EXE', Vector3.create(32, 7, 9), 9, C4(0.85, 1, 1, 1), { billboard: true })
   text("Don't get deleted.", Vector3.create(32, 3.8, 9), 3, C4(1, 0.4, 0.45, 1), { billboard: true })
 }
 
