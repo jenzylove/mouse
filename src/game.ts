@@ -115,6 +115,12 @@ function setupTag() {
 
 // ================================================================ the boss
 const HOME = Vector3.create(32, 0, 46)
+// the Mouse is only on screen before the game, in the opening shot and in the boss fight
+let mouseShown = true
+let mouseY = 0
+let mAnim: 'none' | 'sink' | 'drop' = 'none'
+let mAnimT = 0
+let betweenAt = -1
 const BOSS_SCALE = 1.7
 let mouse: Entity
 let target: Entity
@@ -206,6 +212,12 @@ function clearFoes() {
 function startWave(i: number) {
   state.phase = 'wave'
   state.wave = i
+  betweenAt = -1
+  if (mouseShown && mAnim !== 'sink') {
+    mAnim = 'sink'
+    mAnimT = 0
+    play('delete')
+  }
   // creatures appear in the open in front of you, about 8 m away, never inside the Mouse
   const p0 = playerPos()
   const toward = Math.atan2(B.pos.x - p0.x, B.pos.z - p0.z)
@@ -430,8 +442,23 @@ function startBossIntro() {
   setDizzy(mouse, false)
   showTarget(B.aim, false)
   state.phase = 'bossIntro'
-  B.pos = Vector3.create(HOME.x, 0, HOME.z)
-  cinematic(true, Vector3.create(B.pos.x, 2.5, B.pos.z), Vector3.create(B.pos.x - 6, 4, B.pos.z - 12))
+  // it lands about 13 m in front of you, toward the middle of the desktop
+  const pp = playerPos()
+  const mid = Vector3.create(32, 0, 34)
+  const dm = Math.max(0.1, flat(pp, mid))
+  let land = dm > 13 ? Vector3.create(pp.x + ((mid.x - pp.x) / dm) * 13, 0, pp.z + ((mid.z - pp.z) / dm) * 13) : Vector3.create(pp.x + 0, 0, pp.z + 13)
+  land = clampArena(land)
+  if (flat(land, pp) < 9) land = clampArena(Vector3.create(pp.x - (land.x - pp.x), 0, pp.z - (land.z - pp.z)))
+  B.pos = land
+  B.yaw = yawTo(land, pp)
+  const dl = Math.max(0.1, flat(pp, land))
+  const back = Vector3.create(pp.x - ((land.x - pp.x) / dl) * 5, 4.5, pp.z - ((land.z - pp.z) / dl) * 5)
+  cinematic(true, Vector3.create(land.x, 2.5, land.z), back)
+  setMouseVisible(mouse, true)
+  mouseShown = true
+  mouseY = 26
+  mAnim = 'drop'
+  mAnimT = 0
   setRage(mouse, 0.8)
   spinWheel(mouse, true)
   whipCable(mouse)
@@ -730,6 +757,10 @@ function resetToIntro() {
   B.pos = Vector3.create(HOME.x, 0, HOME.z)
   B.mode = 'throne'
   Transform.getMutable(throneBlock).scale = Vector3.create(6, 3, 9)
+  mouseShown = true
+  mouseY = 0
+  mAnim = 'none'
+  betweenAt = -1
   setMouseVisible(mouse, true)
   setDizzy(mouse, false)
   setRage(mouse, 0.25)
@@ -842,10 +873,33 @@ export function setupGame() {
     if (pressed(InputAction.IA_ACTION_3)) usePower('cut')
     if (pressed(InputAction.IA_ACTION_4)) usePower('del')
 
-    // on its throne the Mouse always stares at you
-    if (state.phase !== 'boss' && state.phase !== 'frozen' && state.phase !== 'shutdown') {
+    // the Mouse sinks into the desktop for the waves and drops in for the boss fight
+    if (mAnim === 'sink') {
+      mAnimT += dt
+      mouseY = -6 * Math.min(1, mAnimT / 0.9)
+      if (mAnimT >= 0.9) {
+        mAnim = 'none'
+        mouseShown = false
+        mouseY = 0
+        setMouseVisible(mouse, false)
+        Transform.getMutable(throneBlock).scale = Vector3.Zero()
+      }
+    } else if (mAnim === 'drop') {
+      mAnimT += dt
+      const k = Math.min(1, mAnimT / 0.9)
+      mouseY = 26 * (1 - k * k)
+      if (k >= 1) {
+        mAnim = 'none'
+        mouseY = 0
+        startShock(B.pos)
+        play('click')
+        whipCable(mouse)
+        state.flash = 0.25
+      }
+    }
+    if (mouseShown && state.phase !== 'boss' && state.phase !== 'frozen' && state.phase !== 'shutdown') {
       B.yaw = yawTo(B.pos, p)
-      placeMouse(mouse, B.pos, B.yaw)
+      placeMouseAt(mouse, Vector3.create(B.pos.x, mouseY, B.pos.z), B.yaw)
     }
 
     switch (state.phase) {
@@ -882,8 +936,13 @@ export function setupGame() {
       }
       case 'between': {
         const next = state.wave + 1
-        state.hint = state.claimT > 0 ? '' : next < WAVES.length ? 'Walk toward the Mouse again' : 'Walk toward the Mouse: time to fight it'
-        if (state.claimT <= 0 && flat(p, B.pos) < 27) {
+        if (state.claimT <= 0 && betweenAt < 0) {
+          betweenAt = clock + 3
+          banner(next < WAVES.length ? 'Next wave in 3 seconds. Get ready!' : 'The Mouse is coming. Get ready!', 2.6)
+        }
+        state.hint = state.claimT > 0 ? '' : next < WAVES.length ? 'Next wave coming...' : 'The Mouse is coming...'
+        if (betweenAt > 0 && clock >= betweenAt) {
+          betweenAt = -1
           if (next < WAVES.length) startWave(next)
           else startBossIntro()
         }

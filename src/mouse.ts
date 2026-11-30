@@ -273,11 +273,11 @@ function applyEyes(s: State, flicker: number) {
       setMat(e.core, C4(1, 1, 1, 1), C3(1, 1, 0.9), yellow ? 6 : 10, 0, 0.3)
     }
   } else {
-    const gi = (7 + r * 8) * flicker
-    const g = C3(1, 0.1 - r * 0.07, 0.04 - r * 0.03)
+    // saturated red: low glow so the light does not blow out to yellow
+    const gi = (2.2 + r * 2) * flicker
     for (const e of s.eyes) {
-      setMat(e.iris, C4(1, 0.08, 0.04, 1), g, gi, 0, 0.3)
-      setMat(e.core, C4(1, 0.95 - r * 0.1, 0.9 - r * 0.2, 1), C3(1, 0.9, 0.8), (10 + r * 4) * flicker, 0, 0.3)
+      setMat(e.iris, C4(0.85, 0.02, 0.02, 1), C3(1, 0.03, 0.02), gi, 0, 0.3)
+      setMat(e.core, C4(1, 0.12, 0.06, 1), C3(1, 0.1, 0.04), (3.5 + r * 2.5) * flicker, 0, 0.3)
     }
   }
   if (s.faceLight) {
