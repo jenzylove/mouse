@@ -1,1 +1,15 @@
-{"name":"effigy","version":"1.0.0","private":true,"license":"MIT","scripts":{"build":"sdk-commands build","start":"sdk-commands start","deploy":"sdk-commands deploy --target-content https://worlds-content-server.decentraland.org"},"dependencies":{"@dcl/sdk":"7.35.0"}}
+{
+  "name": "effigy",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "sdk-commands build",
+    "start": "sdk-commands start",
+    "deploy": "sdk-commands deploy --target-content https://worlds-content-server.decentraland.org"
+  },
+  "dependencies": {
+    "@dcl/sdk": "7.35.0",
+    "@dcl/js-runtime": "7.35.0"
+  }
+}

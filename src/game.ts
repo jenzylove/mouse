@@ -44,7 +44,8 @@ let nextStomp = 0
 let nextSweep = 0
 let nextTaunt = 0
 let invuln = 0
-let groundY = 0
+let lastY = 0
+let vy = 0
 let jumpAt = -10
 let clock = 0
 let wonT = 0
@@ -81,8 +82,6 @@ function dressBoss(look: Look) {
     skinColor: look.skinColor,
     hairColor: look.hairColor,
     eyeColor: look.eyeColor,
-    expressionTriggerId: 'idle',
-    expressionTriggerTimestamp: emoteCounter
   })
 }
 
@@ -97,6 +96,7 @@ function bossEmote(id: string) {
 function setBossScale(s: number, ms = 0) {
   const t = Transform.getMutable(boss)
   if (ms <= 0) {
+    Tween.deleteFrom(boss)
     t.scale = Vector3.create(s, s, s)
     return
   }
@@ -130,8 +130,7 @@ function flatDist(a: Vector3, b: Vector3) {
 }
 
 function airborne(): boolean {
-  const y = playerPos().y
-  return y - groundY > 0.45 || clock - jumpAt < 0.75
+  return clock - jumpAt < 0.8 || Math.abs(vy) > 1.2
 }
 
 function hide(e: Entity) {
@@ -355,7 +354,7 @@ function resetFight() {
 function startFight() {
   resetFight()
   chooseBossLook()
-  Transform.getMutable(boss).scale = Vector3.create(BOSS_SCALE, BOSS_SCALE, BOSS_SCALE)
+  setBossScale(BOSS_SCALE)
   state.phase = 'fight'
   state.fightStart = clock
   setGateLit(false)
@@ -363,7 +362,6 @@ function startFight() {
   nextStomp = clock + 2
   nextSweep = 1e9
   nextTaunt = clock + 12
-  groundY = playerPos().y
   bossEmote('fistpump')
   banner('FIGHT')
   if (playerLook) startRun(playerLook.address, playerLook.name)
@@ -473,8 +471,8 @@ export function setupGame() {
 
     if (inputSystem.isTriggered(InputAction.IA_JUMP, PointerEventType.PET_DOWN)) jumpAt = clock
     const py = playerPos().y
-    if (py < groundY + 0.05) groundY = py
-    else groundY += (py - groundY) * Math.min(1, dt * 0.4)
+    if (dt > 0) vy = vy * 0.5 + ((py - lastY) / dt) * 0.5
+    lastY = py
 
     if (state.bannerT > 0) state.bannerT -= dt
     if (state.flash > 0) state.flash -= dt
