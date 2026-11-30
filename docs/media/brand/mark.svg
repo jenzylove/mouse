@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" shape-rendering="crispEdges">
+  <rect width="128" height="128" rx="24" fill="#111114"/>
+  <rect x="2" y="2" width="124" height="124" rx="22" fill="none" stroke="#ff2a2a" stroke-width="3"/>
+  <!-- cable -->
+  <rect x="60" y="14" width="8" height="12" fill="#ff2a2a"/>
+  <!-- mouse body, pixel steps -->
+  <path fill="#ffffff" d="M44 26h40v8h8v8h4v48h-4v8h-8v8H44v-8h-8v-8h-4V42h4v-8h8z"/>
+  <!-- button split -->
+  <rect x="62" y="34" width="4" height="26" fill="#111114"/>
+  <rect x="36" y="58" width="56" height="4" fill="#111114"/>
+  <!-- eyes -->
+  <rect x="44" y="70" width="12" height="12" fill="#ff2a2a"/>
+  <rect x="72" y="70" width="12" height="12" fill="#ff2a2a"/>
+  <rect x="48" y="72" width="4" height="4" fill="#ffffff"/>
+  <rect x="76" y="72" width="4" height="4" fill="#ffffff"/>
+</svg>
