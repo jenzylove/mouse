@@ -1,17 +1,16 @@
-export type Phase = 'intro' | 'wave' | 'claim' | 'between' | 'bossIntro' | 'boss' | 'frozen' | 'shutdown' | 'lost'
+export type Phase = 'intro' | 'card' | 'wave' | 'claim' | 'between' | 'bossIntro' | 'boss' | 'frozen' | 'shutdown' | 'lost'
 export type PowerId = 'copy' | 'cut' | 'del'
 export type BoardRow = { name: string; address: string; timeMs: number }
 
 export const WAVES = [
-  { name: 'Wave 1: Bugs', reward: 'copy' as PowerId },
-  { name: 'Wave 2: Mini Mice', reward: 'cut' as PowerId },
-  { name: 'Wave 3: Pop-up Ads', reward: 'del' as PowerId }
+  { name: 'Wave 1: Bugs', reward: 'cut' as PowerId },
+  { name: 'Wave 2: Pop-up Ads', reward: 'del' as PowerId }
 ]
 
 export const POWER: Record<PowerId, { key: number; name: string; what: string }> = {
   copy: { key: 1, name: 'COPY', what: 'Makes a copy of you. The Mouse pounces on the copy instead and gets dizzy.' },
-  cut: { key: 2, name: 'CUT', what: 'Cuts the Mouse cable. It loses power and is stunned for 6 seconds.' },
-  del: { key: 3, name: 'DELETE', what: 'One huge strike: a third of the Mouse health in one hit. Get close first.' }
+  cut: { key: 1, name: 'CUT', what: 'Cuts the Mouse cable. It is stunned for 6 seconds: hit its eyes again and again.' },
+  del: { key: 2, name: 'DELETE', what: 'One huge strike: a third of the Mouse health in one hit. Get close first.' }
 }
 
 export const state = {
@@ -27,6 +26,9 @@ export const state = {
   owned: { copy: false, cut: false, del: false } as Record<PowerId, boolean>,
   used: { copy: false, cut: false, del: false } as Record<PowerId, boolean>,
   claimCard: '' as '' | PowerId,
+  cardTitle: '',
+  cardLines: [] as string[],
+  cardFoot: '',
   claimT: 0,
   bossHp: 100,
   dizzy: false,

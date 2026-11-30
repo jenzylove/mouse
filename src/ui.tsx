@@ -80,7 +80,6 @@ function Powers() {
   if (!playing()) return null
   return (
     <UiEntity uiTransform={{ positionType: 'absolute', position: { bottom: 80 }, width: '100%', flexDirection: 'row', justifyContent: 'center' }}>
-      <Slot id="copy" />
       <Slot id="cut" />
       <Slot id="del" />
     </UiEntity>
@@ -97,6 +96,28 @@ function ClaimCard() {
         <Label value={p.name} fontSize={52} color={GOLD} uiTransform={{ height: 64 }} />
         <Label value={p.what} fontSize={17} color={WHITE} uiTransform={{ height: 52, width: 480 }} />
         <Label value={`In the Mouse fight, press ${p.key} to use it.`} fontSize={15} color={GREEN} uiTransform={{ height: 22, margin: { top: 6 } }} />
+      </UiEntity>
+    </UiEntity>
+  )
+}
+
+function RulesCard() {
+  if (state.phase !== 'card' || !state.cardTitle) return null
+  return (
+    <UiEntity uiTransform={{ positionType: 'absolute', width: '100%', height: '100%', flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }} uiBackground={{ color: Color4.create(0, 0, 0, 0.55) }}>
+      <UiEntity uiTransform={{ width: 780, flexDirection: 'column', alignItems: 'flex-start', padding: 28 }} uiBackground={{ color: Color4.create(0.02, 0.06, 0.16, 0.97) }}>
+        <Label value={state.cardTitle} fontSize={40} color={GOLD} uiTransform={{ height: 52 }} textAlign="middle-left" />
+        {state.cardLines.map((l, i) => (
+          <UiEntity key={`c${i}`} uiTransform={{ flexDirection: 'row', alignItems: 'center', margin: { top: 10 } }}>
+            <UiEntity uiTransform={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center', margin: { right: 14 } }} uiBackground={{ color: CYAN }}>
+              <Label value={`${i + 1}`} fontSize={16} color={Color4.create(0.02, 0.06, 0.16, 1)} />
+            </UiEntity>
+            <Label value={l} fontSize={20} color={WHITE} textAlign="middle-left" uiTransform={{ width: 680 }} />
+          </UiEntity>
+        ))}
+        <UiEntity uiTransform={{ width: '100%', height: 54, margin: { top: 22 }, alignItems: 'center', justifyContent: 'center' }} uiBackground={{ color: Color4.create(0.85, 0.6, 0.1, 1) }}>
+          <Label value={state.cardFoot} fontSize={22} color={Color4.create(0.05, 0.05, 0.1, 1)} />
+        </UiEntity>
       </UiEntity>
     </UiEntity>
   )
@@ -226,6 +247,7 @@ function Root() {
       <Powers />
       <Guide />
       <ClaimCard />
+      <RulesCard />
       <Banner />
       <Hint />
       <Popup />

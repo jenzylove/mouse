@@ -223,21 +223,16 @@ function startWave(i: number) {
   if (i === 0) {
     for (let k = 0; k < 5; k++) later(0.3 + k * 0.35, () => spawnFoe('bug', spawnAt(k, 5)))
     state.total = 5
-    banner('The Mouse sends its BUGS!', 2.4)
+    banner('WAVE 1: BUGS! Walk up and press E. Two hits each.', 3)
     if (!state.guideDone) {
       state.guide = 'Press E to STRIKE'
       state.guideSub = 'Walk up to a Bug and press E (or click). Two hits kill one.'
     }
-  } else if (i === 1) {
-    for (let k = 0; k < 3; k++) later(0.3 + k * 0.5, () => spawnFoe('mini', spawnAt(k, 3)))
-    state.total = 3
-    banner('It sends copies of itself: MINI MICE!', 2.4)
-    popup('Mini Mice', 'They pounce where a red circle appears.\nStep out, then strike them while they are dizzy.', 4)
   } else {
     for (let k = 0; k < 4; k++) later(0.3 + k * 0.4, () => spawnFoe('ad', spawnAt(k, 4)))
     for (let k = 0; k < 3; k++) later(2 + k * 0.5, () => spawnFoe('bug', spawnAt(k, 3)))
     state.total = 7
-    banner('POP-UP ADS! Close them all', 2.4)
+    banner('WAVE 2: POP-UP ADS! Hit them with E before they hit you.', 3)
   }
   state.left = state.total
 }
@@ -448,14 +443,25 @@ function startBossIntro() {
   later(3.6, () => {
     cinematic(false)
     spinWheel(mouse, false)
+    showCard('BEAT THE MOUSE', [
+      'A RED CIRCLE appears under you: run out of it, the Mouse is about to land there.',
+      'After it lands it is DIZZY (stars over its head): run in and press E to hit its eyes.',
+      'Press 1 for CUT: it is stunned for 6 seconds.',
+      'Press 2 for DELETE: one huge hit when you stand close.',
+      'Bring its red health bar to zero.'
+    ], () => startBossFight())
+  })
+}
+
+function startBossFight() {
+  {
     state.phase = 'boss'
     Transform.getMutable(throneBlock).scale = Vector3.Zero()
     B.mode = 'stalk'
     B.next = clock + 2.5
     B.nextAds = clock + 7
     state.used = { copy: false, cut: false, del: false }
-    popup('Beat the Mouse', 'It pounces where the red target is: step out!\nAfter each pounce it is DIZZY: run in and press E to hit its eyes.\nYour powers: keys 1, 2, 3.', 6)
-  })
+  }
 }
 
 function damageBoss(n: number, why: string) {
@@ -719,6 +725,8 @@ function resetToIntro() {
   state.result = ''
   state.guide = ''
   state.claimCard = ''
+  state.cardTitle = ''
+  afterCard = null
   B.pos = Vector3.create(HOME.x, 0, HOME.z)
   B.mode = 'throne'
   Transform.getMutable(throneBlock).scale = Vector3.create(6, 3, 9)
@@ -749,8 +757,34 @@ function startGame() {
   later(1.4, () => whipCable(mouse))
   later(3.4, () => {
     cinematic(false)
-    startWave(0)
+    showCard('HOW TO PLAY', [
+      'The giant MOUSE wants to delete you. Take it down.',
+      'E (or left click): STRIKE whatever is next to you.',
+      'First it sends 2 waves of creatures. Kill them all.',
+      'After each wave, walk into the glowing cube to claim a power.',
+      'Then you fight the Mouse itself. You have 5 hearts.'
+    ], () => startWave(0))
   })
+}
+
+// ================================================================ rules cards (nothing moves until you press E)
+let afterCard: (() => void) | null = null
+function showCard(title: string, lines: string[], next: () => void) {
+  state.phase = 'card'
+  state.cardTitle = title
+  state.cardLines = lines
+  state.cardFoot = 'Press E to start   |   F to quit'
+  state.popupT = 0
+  afterCard = next
+  lockMovement(true)
+}
+function closeCard() {
+  strikeCool = 0.6
+  const next = afterCard
+  afterCard = null
+  state.cardTitle = ''
+  lockMovement(false)
+  if (next) next()
 }
 
 // ================================================================ setup and loop
@@ -805,9 +839,8 @@ export function setupGame() {
     tickShock(dt)
     if (pressed(InputAction.IA_SECONDARY)) quitGame()
     if (pressed(InputAction.IA_PRIMARY) || pressed(InputAction.IA_POINTER)) strike()
-    if (pressed(InputAction.IA_ACTION_3)) usePower('copy')
-    if (pressed(InputAction.IA_ACTION_4)) usePower('cut')
-    if (pressed(InputAction.IA_ACTION_5)) usePower('del')
+    if (pressed(InputAction.IA_ACTION_3)) usePower('cut')
+    if (pressed(InputAction.IA_ACTION_4)) usePower('del')
 
     // on its throne the Mouse always stares at you
     if (state.phase !== 'boss' && state.phase !== 'frozen' && state.phase !== 'shutdown') {
@@ -854,6 +887,11 @@ export function setupGame() {
           if (next < WAVES.length) startWave(next)
           else startBossIntro()
         }
+        return
+      }
+      case 'card': {
+        state.hint = ''
+        if (pressed(InputAction.IA_PRIMARY) || pressed(InputAction.IA_POINTER)) closeCard()
         return
       }
       case 'bossIntro': {

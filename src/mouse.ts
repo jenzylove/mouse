@@ -100,7 +100,7 @@ export function createMouse(): Entity {
 export function createMouseScaled(scale: number, withLights: boolean): Entity {
   const root = node(undefined, V(0, 0, 0), undefined, V(scale, scale, scale))
   // long and low like a real mouse, not a dome
-  const body = node(root, V(0, 0, 0), undefined, V(1, 0.62, 1.25))
+  const body = node(root, V(0, 0, 0), undefined, V(1, 0.82, 1.2))
 
   const white = C4(0.93, 0.93, 0.96, 1)
   const white2 = C4(0.88, 0.89, 0.93, 1)
@@ -146,7 +146,7 @@ export function createMouseScaled(scale: number, withLights: boolean): Entity {
     const p = node(body, V(side * 0.78, 1.25, 2.52), Q(-8, side * 12, 0))
     mk('sph', p, V(0, 0, -0.02), V(1.08, 1.08, 0.4), C4(0.02, 0.02, 0.03, 1), undefined, 0, undefined, 0.3, 0.3)
     const iris = mk('sph', p, V(0, 0, 0.1), V(0.9, 0.9, 0.45), C4(1, 0.08, 0.04, 1), C3(1, 0.08, 0.04), 7, undefined, 0, 0.3)
-    const core = mk('sph', p, V(0, 0, 0.22), V(0.5, 0.5, 0.3), C4(1, 0.95, 0.9, 1), C3(1, 0.9, 0.8), 10, undefined, 0, 0.3)
+    const core = mk('sph', p, V(0, 0, 0.22), V(0.22, 0.22, 0.2), C4(1, 0.3, 0.2, 1), C3(1, 0.25, 0.1), 6, undefined, 0, 0.3)
     mk('sph', p, V(0, 0, 0.3), V(0.11, 0.64, 0.16), C4(0, 0, 0, 1), undefined, 0, undefined, 0, 0.2)
     eyes.push({ iris, core })
     // angry brow, inner end lower
@@ -341,7 +341,7 @@ export function mouseTick(root: Entity, dt: number): void {
 
   // breathing
   const br = 1 + 0.03 * Math.sin(s.t * (1.6 + s.rage * 1.4))
-  Transform.getMutable(s.body).scale = V(1 + (br - 1) * 0.6, 0.62 * br, 1.25 * (1 + (br - 1) * 0.6))
+  Transform.getMutable(s.body).scale = V(1 + (br - 1) * 0.6, 0.82 * br, 1.2 * (1 + (br - 1) * 0.6))
 
   // eyes flicker (throttled, material writes are not free)
   s.eyeTimer -= dt
