@@ -54,8 +54,11 @@ export function handle(method, url, body, headers = {}) {
   if (method === 'GET' && url === '/health') return { ok: true }
   if (method === 'GET' && url === '/champion') {
     const d = dayData(dayKey())
-    if (!d.champion) return { champion: null, board: publicBoard(d) }
-    return { ...d.champion, board: publicBoard(d) }
+    if (d.champion) return { ...d.champion, holdover: false, board: publicBoard(d) }
+    // nobody has won today: the most recent champion keeps the throne until someone does
+    const days = Object.keys(load().days).filter((k) => k < dayKey() && load().days[k].champion).sort()
+    if (days.length === 0) return { champion: null, board: publicBoard(d) }
+    return { ...load().days[days[days.length - 1]].champion, holdover: true, board: publicBoard(d) }
   }
   if (method === 'POST' && url === '/run/start') {
     const address = addr(body?.address)

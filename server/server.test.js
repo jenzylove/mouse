@@ -38,7 +38,9 @@ test('day keying', () => {
   assert.equal(dayKey(), '2026-12-02')
   assert.equal(handle('GET', '/champion', {}).day, '2026-12-02')
   clock.now = () => Date.UTC(2026, 11, 3, 1, 0, 0)
-  assert.equal(handle('GET', '/champion', {}).champion, null)
+  const next = handle('GET', '/champion', {})
+  assert.equal(next.holdover, true)
+  assert.equal(next.day, '2026-12-02')
 })
 test('rate limit and double finish', () => {
   const s = handle('POST', '/run/start', { address: '0xaaa', name: 'a' })
@@ -47,4 +49,18 @@ test('rate limit and double finish', () => {
   clock.now = () => t
   assert.equal(handle('POST', '/run/finish', { runId: s.runId, address: '0xaaa', avatar, beams: 9 }).ok, true)
   assert.equal(handle('POST', '/run/finish', { runId: s.runId, address: '0xaaa', avatar, beams: 9 }).reason, 'already finished')
+})
+
+test('last champion holds the throne on a new day until someone wins', async () => {
+  const { handle, resetState, clock } = await import('./server.js')
+  resetState()
+  const t0 = Date.UTC(2026, 11, 20, 10, 0, 0)
+  clock.now = () => t0
+  const s = handle('POST', '/run/start', { address: '0xholder', name: 'Holder' })
+  clock.now = () => t0 + 60000
+  handle('POST', '/run/finish', { runId: s.runId, address: '0xholder', name: 'Holder', beams: 8, avatar: { bodyShape: 'urn:a', wearables: [] } })
+  clock.now = () => t0 + 24 * 3600 * 1000
+  const c = handle('GET', '/champion', null)
+  assert.equal(c.name, 'Holder')
+  assert.equal(c.holdover, true)
 })
