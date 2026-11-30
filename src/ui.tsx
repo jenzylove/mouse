@@ -28,7 +28,7 @@ function Bar(props: { value: number; color: Color4; width: number; height?: numb
 function Hearts() {
   if (!playing()) return null
   return (
-    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 24, left: 380 }, flexDirection: 'column' }}>
+    <UiEntity uiTransform={{ positionType: 'absolute', position: { top: 110, left: 24 }, flexDirection: 'column' }}>
       <Label value={`${state.playerName}.exe`} fontSize={14} color={CYAN} uiTransform={{ height: 18 }} textAlign="middle-left" />
       <UiEntity uiTransform={{ flexDirection: 'row', margin: { top: 4 } }}>
         {Array.from({ length: state.maxHearts }).map((_, i) => (

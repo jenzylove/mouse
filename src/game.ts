@@ -242,6 +242,7 @@ function startWave(i: number) {
 
 function hurtPlayer(reason: string, from?: Vector3) {
   if (invuln > 0 || state.phase === 'lost') return
+  if (state.phase === 'boss' && state.bossHp <= 0) return
   state.hearts--
   invuln = 1.2
   state.flash = 0.5
@@ -274,6 +275,7 @@ function tickFoes(dt: number, p: Vector3) {
       if (d < 1.3 && f.cool <= 0 && state.guideDone) {
         f.cool = 1.6
         hurtPlayer('A Bug bit you!')
+        if (state.phase === 'lost') return
       }
     } else if (f.kind === 'ad') {
       const d = flat(f.pos, p)
@@ -286,6 +288,7 @@ function tickFoes(dt: number, p: Vector3) {
       if (d < 1.2 && f.cool <= 0) {
         f.cool = 1.8
         hurtPlayer('A pop-up ad hit you!')
+        if (state.phase === 'lost') return
       }
     } else {
       // mini mouse: walk up, lock a red circle, hop onto it, sit dizzy
@@ -324,6 +327,7 @@ function tickFoes(dt: number, p: Vector3) {
           play('click')
           dropRing(f)
           if (flat(p, f.aim) < 1.8) hurtPlayer('A Mini Mouse landed on you!', f.aim)
+          if (state.phase === 'lost') return
           setDizzy(f.e, true)
         }
       } else {
@@ -378,7 +382,7 @@ function strike() {
   }
   if (state.phase === 'boss' && B.mode === 'dizzy' && flat(B.pos, p) < 5.5) {
     hitSomething = true
-    damageBoss(8, 'You hit its EYES!')
+    damageBoss(5, 'You hit its EYES!')
   }
   play(hitSomething ? 'punch' : 'guard')
 }
@@ -418,6 +422,8 @@ function claimReward() {
 
 // ================================================================ boss fight
 function startBossIntro() {
+  setDizzy(mouse, false)
+  showTarget(B.aim, false)
   state.phase = 'bossIntro'
   B.pos = Vector3.create(HOME.x, 0, HOME.z)
   cinematic(true, Vector3.create(B.pos.x, 2.5, B.pos.z), Vector3.create(B.pos.x - 6, 4, B.pos.z - 12))
@@ -554,6 +560,7 @@ function bossTick(dt: number, p: Vector3) {
         startShock(B.aim)
         pressButton(mouse, 'left')
         if (flat(p, B.aim) < 3.2) hurtPlayer('The Mouse slammed you!', B.aim)
+        if (state.phase !== 'boss') return
         let free = false
         if (decoy && flat(Transform.get(decoy).position, B.aim) < 3.2) {
           clearDecoy()
@@ -674,7 +681,9 @@ export function quitGame() {
   popup('Game closed', 'Walk toward the Mouse to play again.', 3)
 }
 function resetToIntro() {
+  armed = false
   cancelTimers()
+  spinWheel(mouse, false)
   clearFoes()
   clearDecoy()
   if (reward) engine.removeEntity(reward)
@@ -729,6 +738,7 @@ function startGame() {
 
 // ================================================================ setup and loop
 let invuln = 0
+let armed = true
 export function setupGame() {
   mouse = createMouse()
   placeMouse(mouse, HOME, 180)
@@ -790,7 +800,14 @@ export function setupGame() {
     switch (state.phase) {
       case 'intro': {
         state.hint = 'Walk toward the giant Mouse'
-        if (p.z > 14 && me) startGame()
+        if (p.z < 10) armed = true
+        if (!me && p.z > 14) me = readMe()
+        if (armed && p.z > 14) {
+          if (me) {
+            armed = false
+            startGame()
+          } else state.hint = 'Loading your avatar...'
+        }
         return
       }
       case 'wave': {
