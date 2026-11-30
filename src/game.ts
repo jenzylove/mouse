@@ -180,7 +180,7 @@ type Foe = {
 let foes: Foe[] = []
 
 function spawnFoe(kind: Foe['kind'], at: Vector3) {
-  const e = kind === 'bug' ? createBug() : kind === 'ad' ? createAd() : createMouseScaled(0.3, false)
+  const e = kind === 'bug' ? createBug() : kind === 'ad' ? createAd() : createMouseScaled(0.5, false)
   if (kind === 'mini') setMouseTint(e, 1, 0.5, 0.1)
   const f: Foe = { e, kind, hp: kind === 'bug' ? 2 : kind === 'mini' ? 3 : 1, pos: at, y: kind === 'ad' ? 1.4 : 0, t: 0, mode: 'move', aim: at, cool: kind === 'mini' ? 1.5 + foes.filter((g) => g.kind === 'mini').length * 1.4 : rand(1, 2), from: at, ring: null }
   foes.push(f)
@@ -206,13 +206,14 @@ function clearFoes() {
 function startWave(i: number) {
   state.phase = 'wave'
   state.wave = i
-  // creatures burst out between you and the Mouse, about 9 m ahead of you
+  // creatures appear in the open in front of you, about 8 m away, never inside the Mouse
   const p0 = playerPos()
-  const dd = Math.max(0.1, flat(p0, B.pos))
-  const c = clampArena(Vector3.create(p0.x + ((B.pos.x - p0.x) / dd) * Math.min(9, dd - 3), 0, p0.z + ((B.pos.z - p0.z) / dd) * Math.min(9, dd - 3)))
+  const toward = Math.atan2(B.pos.x - p0.x, B.pos.z - p0.z)
   const spawnAt = (k: number, n: number) => {
-    const off = (k - (n - 1) / 2) * 2.2
-    return clampArena(Vector3.create(c.x + off, 0, c.z + Math.abs(off) * 0.3))
+    const a = toward + (k - (n - 1) / 2) * 0.55
+    let q = clampArena(Vector3.create(p0.x + Math.sin(a) * 8, 0, p0.z + Math.cos(a) * 8))
+    if (flat(q, HOME) < 7) q = clampArena(Vector3.create(p0.x - Math.sin(a) * 8, 0, p0.z - Math.cos(a) * 8))
+    return q
   }
   pressButton(mouse, 'left')
   later(0.3, () => pressButton(mouse, 'right'))
@@ -254,7 +255,7 @@ function hurtPlayer(reason: string, from?: Vector3) {
     const p = playerPos()
     const d = Math.max(0.1, flat(p, from))
     const to = clampArena(Vector3.create(p.x + ((p.x - from.x) / d) * 4, 0, p.z + ((p.z - from.z) / d) * 4))
-    teleport(to, Vector3.create(from.x, 1, from.z))
+    movePlayerTo({ newRelativePosition: to }).catch(() => {})
   }
   if (state.hearts <= 0) lose()
 }
@@ -295,8 +296,8 @@ function tickFoes(dt: number, p: Vector3) {
       // mini mouse: walk up, lock a red circle, hop onto it, sit dizzy
       if (f.mode === 'move') {
         const d = flat(f.pos, p)
-        if (d > 4.5) {
-          const k = Math.min(1, (3 * dt) / d)
+        if (d > 5) {
+          const k = Math.min(1, (2.4 * dt) / d)
           f.pos = clampArena(Vector3.create(f.pos.x + (p.x - f.pos.x) * k, 0, f.pos.z + (p.z - f.pos.z) * k))
           moving = true
         }
@@ -305,14 +306,14 @@ function tickFoes(dt: number, p: Vector3) {
           f.t = 0
           f.aim = Vector3.create(p.x, 0, p.z)
           const ring = engine.addEntity()
-          Transform.create(ring, { position: Vector3.create(f.aim.x, 0.07, f.aim.z), scale: Vector3.create(3.2, 0.02, 3.2) })
+          Transform.create(ring, { position: Vector3.create(f.aim.x, 0.07, f.aim.z), scale: Vector3.create(1.9, 0.02, 1.9) })
           MeshRenderer.setCylinder(ring, 1, 1)
           Material.setPbrMaterial(ring, { albedoColor: Color4.create(1, 0.1, 0.1, 0.5), emissiveColor: Color3.create(1, 0.1, 0.1), emissiveIntensity: 3 })
           f.ring = ring
           play('lock')
         }
       } else if (f.mode === 'lock') {
-        if (f.t > 0.85) {
+        if (f.t > 1.3) {
           f.mode = 'hop'
           f.t = 0
           f.from = f.pos
@@ -327,12 +328,12 @@ function tickFoes(dt: number, p: Vector3) {
           f.t = 0
           play('click')
           dropRing(f)
-          if (flat(p, f.aim) < 1.8) hurtPlayer('A Mini Mouse landed on you!', f.aim)
+          if (flat(p, f.aim) < 1.6) hurtPlayer('A Mini Mouse landed on you! Step out of the red circle', f.aim)
           if (state.phase === 'lost') return
           setDizzy(f.e, true)
         }
       } else {
-        if (f.t > 1.8) {
+        if (f.t > 2.8) {
           setDizzy(f.e, false)
           f.mode = 'move'
           f.cool = rand(1.2, 2.2)
@@ -829,7 +830,15 @@ export function setupGame() {
       }
       case 'wave': {
         tickFoes(dt, p)
-        state.hint = state.guide ? '' : `${WAVES[state.wave].name}: ${state.left} left  ·  E to strike`
+        state.hint = state.guide
+          ? ''
+          : state.wave === 1
+            ? foes.some((f) => f.mode === 'rest')
+              ? 'Hit the DIZZY Mini Mouse! Run to it and press E'
+              : foes.some((f) => f.mode === 'lock')
+                ? 'Red circle! Step out of it'
+                : `Mini Mice: ${state.left} left. Dodge their jump, then hit them`
+            : `${WAVES[state.wave].name}: ${state.left} left  ·  E to strike`
         return
       }
       case 'claim': {
