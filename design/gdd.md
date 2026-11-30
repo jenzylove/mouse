@@ -29,7 +29,8 @@
 | W A S D | Move |
 | Space | Jump |
 | E or left click | Strike |
-| 1, 2, 3 | COPY, CUT, DELETE |
+| 1 | CUT (after you claim it) |
+| 2 | DELETE (after you claim it) |
 | F | Quit |
 
 You have 5 hearts. Each wave clear fills them again.
@@ -38,19 +39,20 @@ You have 5 hearts. Each wave clear fills them again.
 
 ## 2. Core Loop
 
-1. **Arrival.** The Mouse sits on its throne at the far end, red eyes glowing. A popup asks "Delete (your name).exe?". Walk toward it.
-2. **Wave 1.** It sends five Bugs (2 hits each). A guide box teaches the strike, and nothing attacks until the first strike lands. Clear the wave, then walk into the power cube. A card shows what you claimed: **COPY**.
-3. **Wave 2.** Three Mini Mice (3 hits each). They pounce on a red circle, then are dizzy. Claim **CUT**.
-4. **Wave 3.** Four popup ads and three Bugs. Claim **DELETE**.
-5. **The Mouse fight.** The Mouse comes down, locks a red target on you and pounces with a shockwave and knockback. After each pounce it is dizzy, so you run in and press E to hit its eyes (5 damage each). It keeps spitting popup ads.
-   * COPY makes a decoy. The Mouse pounces on it and stays dizzy longer.
-   * CUT stuns the Mouse for 6 seconds.
-   * DELETE does 34 damage within 10 metres.
-   * The fight can be won with no powers. They make it easier.
-6. **Finale.** At 0 health: Not Responding, a blue world, and a spinning loading wheel that chases you. Lead it onto the giant power button. Shutdown, black screen, and a typed winner screen with your name.
+1. **Arrival.** A giant computer mouse lies at the far end of the desktop. Walk toward it: the camera cuts to it as it stands up, roars and whips its cable tail.
+2. **The threat.** A dialog starts deleting you by name with a progress bar. Press E. A HOW TO PLAY card shows the keys. Press E to start.
+3. **Wave 1: Bugs.** The Mouse whips its tail, an alarm sounds, and Bugs drop from the sky two at a time. Two hits each. Nothing bites until your first hit lands. A glowing pillar marks every creature. Walk into the glowing cube to claim **CUT**.
+4. **Wave 2: Popup ads and Bugs**, dropped in small groups. Claim **DELETE**.
+5. **The Mouse fight.** The Mouse leaps into the arena, turns dark, and a JDollar.exe VS MOUSE.EXE card says FIGHT.
+   * A red UNINSTALL button sits on the floor. Stand on it and the Mouse locks a red circle on you. Run.
+   * It slams down on its own Uninstall button: 25 damage. Four slams wins it.
+   * After every landing it is dizzy: hit its eyes with E up close for small damage.
+   * CUT stuns it for 6 seconds. DELETE is one big hit up close. On screen prompts say when to use them.
+   * It spits one popup ad at a time.
+6. **Finale.** At 0 health: Not Responding, the world turns blue, a loading wheel chases you. A green light pillar and a dot trail lead you to the POWER button. Lead the wheel onto it: shutdown, black screen, your name typed as the winner, your time saved.
 7. **Board.** Your clear time goes on today's board of fastest runs.
 
-If you run out of hearts: GAME OVER. Press E to retry the current part, or F to quit.
+If you run out of hearts: a blue crash screen. Press E to retry that part, or F to quit.
 
 ---
 
