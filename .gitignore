@@ -5,3 +5,4 @@ main.crdt
 server/data/
 server/node_modules/
 *.log
+.editor/
